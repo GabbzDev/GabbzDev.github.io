@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { FixedHeader } from './components/layout/FixedHeader';
-import { StepBadge } from './components/layout/StepBadge';
-import { PROFILE } from './data/profile';
+import { Step01Hero } from './components/sections/Step01Hero';
+import { Step02Stack } from './components/sections/Step02Stack';
 import { useScrollSync } from './hooks/useScrollSync';
 import { StageCanvas } from './scene/StageCanvas';
 
@@ -19,12 +19,8 @@ export default function App() {
       </div>
       <FixedHeader activeAnchor={activeAnchor} navigate={navigate} />
       <main ref={mainRef} className="pointer-events-none relative z-10">
-        <section id="inicio" data-step="1" className="chapter-shell min-h-[135vh] text-center">
-          <StepBadge step={1} label="ENGENHARIA DE SOFTWARE" />
-          <h1 className="chapter-title mt-4">{PROFILE.hero.title}</h1>
-          <p className="mt-4 text-ink-secondary">{PROFILE.hero.subtitle}</p>
-          <div data-stage-window className="stage-window mx-auto max-w-2xl" />
-        </section>
+        <Step01Hero navigate={navigate} />
+        <Step02Stack />
       </main>
     </>
   );
