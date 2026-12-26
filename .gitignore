@@ -1,0 +1,26 @@
+# Dependencies & build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Raw 3D & design assets (never commit unoptimized source files)
+assets-raw/
+*.blend
+*.blend1
+
+# Environment variables
+.env*
+
+# Logs & OS artifacts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor directories
+.vscode/*
+!.vscode/extensions.json
+.idea/

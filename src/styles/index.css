@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+:root {
+  /* Paleta LEGO */
+  --lego-yellow: #F5C518;
+  --lego-yellow-hover: #E0B000;
+  --lego-red: #D92B2B;
+  --lego-blue: #1E64C8;
+  --lego-green: #1F9D55;
+  --lego-baseplate: #9CA3AF;
+  --lego-baseplate-light: #D1D5DB;
+
+  /* Superfícies & Tipografia */
+  --ink-primary: #111827;
+  --ink-secondary: #4B5563;
+  --surface: #FFFFFF;
+  --surface-subtle: #F8FAFC;
+  --border-subtle: #E5E7EB;
+
+  /* Famílias Tipográficas */
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@theme inline {
+  --color-lego-yellow: var(--lego-yellow);
+  --color-lego-yellow-hover: var(--lego-yellow-hover);
+  --color-lego-red: var(--lego-red);
+  --color-lego-blue: var(--lego-blue);
+  --color-lego-green: var(--lego-green);
+  --color-lego-baseplate: var(--lego-baseplate);
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-border-subtle: var(--border-subtle);
+
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+@layer base {
+  html {
+    background-color: var(--surface);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--surface);
+    color: var(--ink-primary);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    color: var(--ink-primary);
+    letter-spacing: -0.02em;
+  }
+
+  code,
+  pre,
+  kbd,
+  samp {
+    font-family: var(--font-mono);
+  }
+}
