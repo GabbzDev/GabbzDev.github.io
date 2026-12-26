@@ -1,46 +1,42 @@
-import { useRef } from 'react';
+import { Component, Suspense, useRef } from 'react';
+import type { ReactNode } from 'react';
+import { ContactShadows, Environment } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { ContactShadows, RoundedBox } from '@react-three/drei';
-import type { Group } from 'three';
+import * as THREE from 'three';
+import { usePortfolioStore } from '../store/usePortfolioStore';
+import type { PortfolioStep } from '../store/usePortfolioStore';
+import { CameraRig, INITIAL_CAMERA_POSITION } from './CameraRig';
+import { ProceduralBrick } from './primitives/ProceduralBrick';
+import { ProjectHubScene } from './sections/ProjectHubScene';
+import { TimelineScene } from './sections/TimelineScene';
 
-const LEGO_YELLOW = '#F5C518';
+class EnvironmentBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
 
-const STUD_POSITIONS: [number, number, number][] = [
-  [-0.5, 0.54, -0.5],
-  [0.5, 0.54, -0.5],
-  [-0.5, 0.54, 0.5],
-  [0.5, 0.54, 0.5],
-];
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
 
-function HelloBrick() {
-  const groupRef = useRef<Group>(null);
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+function StageSection({ step, children }: { step: PortfolioStep; children: ReactNode }) {
+  const group = useRef<THREE.Group>(null);
+  const initiallyActive = useRef(usePortfolioStore.getState().activeStep === step).current;
 
   useFrame((_, delta) => {
-    if (!groupRef.current) return;
-    groupRef.current.rotation.y += delta * 0.6;
-    groupRef.current.position.y = Math.sin(performance.now() * 0.002) * 0.08;
+    if (!group.current) return;
+    const active = usePortfolioStore.getState().activeStep === step;
+    const scale = THREE.MathUtils.damp(group.current.scale.x, active ? 1 : 0, active ? 7 : 15, delta);
+    group.current.scale.setScalar(scale);
+    group.current.visible = scale > 0.025;
   });
 
   return (
-    <group ref={groupRef} rotation={[0.25, 0.6, 0]}>
-      <RoundedBox args={[2, 0.9, 2]} radius={0.07} smoothness={4} castShadow receiveShadow>
-        <meshStandardMaterial
-          color={LEGO_YELLOW}
-          roughness={0.28}
-          metalness={0.05}
-        />
-      </RoundedBox>
-
-      {STUD_POSITIONS.map(([x, y, z], index) => (
-        <mesh key={index} position={[x, y, z]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.31, 0.31, 0.2, 32]} />
-          <meshStandardMaterial
-            color={LEGO_YELLOW}
-            roughness={0.28}
-            metalness={0.05}
-          />
-        </mesh>
-      ))}
+    <group ref={group} visible={initiallyActive} scale={initiallyActive ? 1 : 0}>
+      {children}
     </group>
   );
 }
@@ -51,31 +47,43 @@ export function StageCanvas() {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [3.2, 2.4, 3.8], fov: 38 }}
-        gl={{ antialias: true }}
+        camera={{ position: INITIAL_CAMERA_POSITION, fov: 40, near: 0.1, far: 100 }}
+        gl={{
+          antialias: true,
+          alpha: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.05,
+        }}
       >
-        <color attach="background" args={['#FFFFFF']} />
+        <color attach="background" args={['#ffffff']} />
+        <EnvironmentBoundary>
+          <Suspense fallback={null}>
+            <Environment preset="studio" environmentIntensity={0.65} />
+          </Suspense>
+        </EnvironmentBoundary>
 
-        <ambientLight intensity={0.7} />
-        <hemisphereLight args={['#FFFFFF', '#E5E7EB', 0.6]} />
+        <hemisphereLight args={['#ffffff', '#dde3ee', 1.2]} />
         <directionalLight
-          position={[5, 8, 6]}
-          intensity={1.35}
+          position={[-4.5, 8, 5.5]}
+          intensity={2.15}
           castShadow
-          shadow-mapSize={[1024, 1024]}
+          shadow-mapSize={[2048, 2048]}
+          shadow-camera-left={-7}
+          shadow-camera-right={7}
+          shadow-camera-top={7}
+          shadow-camera-bottom={-7}
+          shadow-normalBias={0.025}
+          shadow-bias={-0.00018}
         />
-        <directionalLight position={[-4, 3, -3]} intensity={0.45} />
+        <directionalLight position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
 
-        <HelloBrick />
+        <CameraRig />
+        <StageSection step={1}><ProceduralBrick color="#f5c518" /></StageSection>
+        <StageSection step={2}><ProceduralBrick color="#1f9d55" /></StageSection>
+        <StageSection step={3}><ProjectHubScene /></StageSection>
+        <StageSection step={4}><TimelineScene /></StageSection>
 
-        <ContactShadows
-          position={[0, -0.85, 0]}
-          opacity={0.32}
-          scale={8}
-          blur={2.4}
-          far={3}
-          color="#111827"
-        />
+        <ContactShadows position={[0, -0.01, 0]} opacity={0.34} scale={18} blur={2.2} far={6} />
       </Canvas>
     </div>
   );
