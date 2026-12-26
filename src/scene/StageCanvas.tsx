@@ -6,8 +6,9 @@ import * as THREE from 'three';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import type { PortfolioStep } from '../store/usePortfolioStore';
 import { CameraRig, INITIAL_CAMERA_POSITION } from './CameraRig';
-import { ProceduralBrick } from './primitives/ProceduralBrick';
+import { HeroScene } from './sections/HeroScene';
 import { ProjectHubScene } from './sections/ProjectHubScene';
+import { StackTowerScene } from './sections/StackTowerScene';
 import { TimelineScene } from './sections/TimelineScene';
 
 class EnvironmentBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -78,8 +79,8 @@ export function StageCanvas() {
         <directionalLight position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
 
         <CameraRig />
-        <StageSection step={1}><ProceduralBrick color="#f5c518" /></StageSection>
-        <StageSection step={2}><ProceduralBrick color="#1f9d55" /></StageSection>
+        <StageSection step={1}><HeroScene /></StageSection>
+        <StageSection step={2}><StackTowerScene /></StageSection>
         <StageSection step={3}><ProjectHubScene /></StageSection>
         <StageSection step={4}><TimelineScene /></StageSection>
 
