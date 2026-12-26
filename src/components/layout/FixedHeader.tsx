@@ -70,6 +70,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
 
       <nav
         id="mobile-navigation"
+        data-lenis-prevent
         aria-label="Navegação mobile"
         hidden={!menuOpen}
         className="max-h-[calc(100dvh-var(--header-height))] overflow-y-auto border-t border-gray-100 bg-white px-5 py-4 sm:px-8 lg:hidden"

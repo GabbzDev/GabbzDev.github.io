@@ -96,9 +96,12 @@ export function useScrollSync(
 
       stage.style.visibility = stageWindow ? 'visible' : 'hidden';
       if (stageWindow) {
-        stage.style.width = Math.min(680, stageWindow.width) + 'px';
-        stage.style.height = stageWindow.height + 'px';
-        stage.style.transform = 'translate3d(-50%, ' + stageWindow.top + 'px, 0)';
+        const width = Math.min(680, stageWindow.width);
+        const height = Math.min(stageWindow.height, width * 1.08);
+        const top = stageWindow.top + (stageWindow.height - height) / 2;
+        stage.style.width = width + 'px';
+        stage.style.height = height + 'px';
+        stage.style.transform = 'translate3d(-50%, ' + top + 'px, 0)';
         stage.style.opacity = String(Math.min(1, visibleHeight / 110));
       }
     };
@@ -114,6 +117,8 @@ export function useScrollSync(
     });
     const layoutObserver = new ResizeObserver(() => ScrollTrigger.refresh());
     layoutObserver.observe(main);
+    const initialAnchor = anchors.find(({ id }) => window.location.hash === '#' + id);
+    if (window.scrollY === 0) initialAnchor?.element.scrollIntoView({ behavior: 'instant' });
     sync();
 
     return () => {

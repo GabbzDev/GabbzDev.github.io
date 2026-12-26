@@ -2,6 +2,8 @@ import { useRef } from 'react';
 import { FixedHeader } from './components/layout/FixedHeader';
 import { Step01Hero } from './components/sections/Step01Hero';
 import { Step02Stack } from './components/sections/Step02Stack';
+import { Step03Projects } from './components/sections/Step03Projects';
+import { Step04ExperienceContact } from './components/sections/Step04ExperienceContact';
 import { useScrollSync } from './hooks/useScrollSync';
 import { StageCanvas } from './scene/StageCanvas';
 
@@ -21,6 +23,8 @@ export default function App() {
       <main ref={mainRef} className="pointer-events-none relative z-10">
         <Step01Hero navigate={navigate} />
         <Step02Stack />
+        <Step03Projects />
+        <Step04ExperienceContact />
       </main>
     </>
   );

@@ -95,7 +95,7 @@
 
   .stage-art {
     visibility: hidden;
-    mask-image: radial-gradient(ellipse at center, #000 38%, transparent 73%);
+    mask-image: radial-gradient(ellipse at center, #000 51%, transparent 76%);
   }
 
   .chapter-shell {
