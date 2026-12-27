@@ -5,13 +5,13 @@ import type { AnimationAction, Material, Mesh, Object3D } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { prefersReducedMotion, useStopMotionFrame } from '../animation/stopMotion';
 import { configureModelLoader } from '../models/loadModel';
-import { ABS_FINISH } from './legoMetrics';
+import type { MINIFIG_ABS_FINISH } from './legoMetrics';
 
 export interface LegoModelAssetProps {
   url: string;
   isExploded?: boolean;
   animationName?: string;
-  absBumpScale?: number;
+  absFinish?: typeof MINIFIG_ABS_FINISH;
 }
 
 const projectAbsMaps: Material['onBeforeCompile'] = (shader) => {
@@ -31,7 +31,7 @@ const projectAbsMaps: Material['onBeforeCompile'] = (shader) => {
   `);
 };
 
-function prepareModel(scene: Group, absBumpScale?: number) {
+function prepareModel(scene: Group, absFinish?: LegoModelAssetProps['absFinish']) {
   const model = clone(scene);
   const materials = new Set<Material>();
   const clones = new Map<Material, Material>();
@@ -42,21 +42,21 @@ function prepareModel(scene: Group, absBumpScale?: number) {
     const existing = cache.get(original);
     if (existing) return existing;
     const material = original.clone();
-    if (absBumpScale !== undefined && material instanceof MeshStandardMaterial && !material.emissiveMap
+    if (absFinish && material instanceof MeshStandardMaterial && !material.emissiveMap
       && material.emissive.r === 0 && material.emissive.g === 0 && material.emissive.b === 0) {
-      const { roughnessMap, bumpMap } = ABS_FINISH;
+      const { roughnessMap, bumpMap } = absFinish;
       if (roughnessMap) {
         material.roughnessMap = roughnessMap;
-        material.roughness = ABS_FINISH.roughness;
+        material.roughness = absFinish.roughness;
         if (material instanceof MeshPhysicalMaterial) {
-          material.clearcoat = ABS_FINISH.clearcoat;
-          material.clearcoatRoughnessMap = roughnessMap;
-          material.clearcoatRoughness = ABS_FINISH.clearcoatRoughness;
+          material.clearcoat = absFinish.clearcoat;
+          material.clearcoatRoughnessMap = absFinish.clearcoatRoughnessMap;
+          material.clearcoatRoughness = absFinish.clearcoatRoughness;
         }
       }
       if (bumpMap) {
         material.bumpMap = bumpMap;
-        material.bumpScale = absBumpScale;
+        material.bumpScale = absFinish.bumpScale;
       }
       if (projectMaps && (roughnessMap || bumpMap)) material.onBeforeCompile = projectAbsMaps;
     }
@@ -71,7 +71,7 @@ function prepareModel(scene: Group, absBumpScale?: number) {
     if (!mesh.isMesh) return;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    const projectMaps = absBumpScale !== undefined && !mesh.geometry.hasAttribute('uv');
+    const projectMaps = absFinish !== undefined && !mesh.geometry.hasAttribute('uv');
     mesh.material = Array.isArray(mesh.material)
       ? mesh.material.map((material) => cloneMaterial(material, projectMaps))
       : cloneMaterial(mesh.material, projectMaps);
@@ -101,9 +101,9 @@ function prepareModel(scene: Group, absBumpScale?: number) {
   return { model, materials, offsets };
 }
 
-export default function LegoModelAsset({ url, isExploded, animationName, absBumpScale }: LegoModelAssetProps) {
+export default function LegoModelAsset({ url, isExploded, animationName, absFinish }: LegoModelAssetProps) {
   const { scene, animations } = useGLTF(url, false, false, configureModelLoader);
-  const { model, materials, offsets } = useMemo(() => prepareModel(scene, absBumpScale), [scene, absBumpScale]);
+  const { model, materials, offsets } = useMemo(() => prepareModel(scene, absFinish), [scene, absFinish]);
   const mixer = useMemo(() => new AnimationMixer(model), [model]);
   const clip = animations.find((animation) => animation.name === animationName) ?? animations[0];
   const currentAction = useRef<AnimationAction | null>(null);

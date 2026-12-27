@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { resolveModelUrl } from '../models/loadModel';
 import { MINIFIG_MODEL_PATH } from '../models/registry';
 import type { LegoModelAssetProps } from './LegoModelAsset';
-import { MINIFIG_ABS_BUMP_SCALE } from './legoMetrics';
+import { MINIFIG_ABS_FINISH } from './legoMetrics';
 
 const LegoModelAsset = lazy(() => import('./LegoModelAsset'));
 
-interface LegoModelSlotProps extends Omit<LegoModelAssetProps, 'url' | 'absBumpScale'> {
+interface LegoModelSlotProps extends Omit<LegoModelAssetProps, 'url' | 'absFinish'> {
   modelPath?: string;
   fallback: ReactNode;
   scale?: number | [number, number, number];
@@ -71,7 +71,7 @@ export function LegoModelSlot({ modelPath, fallback, scale, position, ...props }
     // The Canvas waits for this asset to mount before compiling the scene.
     content = (
       <ModelErrorBoundary fallback={fallback}>
-        <LegoModelAsset url={url} absBumpScale={MINIFIG_ABS_BUMP_SCALE} {...props} />
+        <LegoModelAsset url={url} absFinish={MINIFIG_ABS_FINISH} {...props} />
       </ModelErrorBoundary>
     );
   } else if (url) {

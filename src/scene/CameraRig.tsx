@@ -11,12 +11,15 @@ import {
 } from './modules/moduleLayout';
 import { FAREWELL_FRAME } from './sections/TimelineScene';
 
-export const CAMERA_SWAY_YAW = 0.065;
-export const CAMERA_SWAY_PITCH = 0.014;
-export const CAMERA_SWAY_SPEED = 0.52;
+export const CAMERA_SWAY_YAW = 0.21;
+export const CAMERA_SWAY_PITCH = 0.045;
+export const CAMERA_SWAY_SPEED = 0.92;
 
-const CAMERA_SWAY_PITCH_SPEED = 0.37;
-const CAMERA_SWAY_IDLE_DELAY = 800;
+const CAMERA_SWAY_PITCH_PHASE = Math.PI / 2;
+const CAMERA_SWAY_IDLE_DELAY = 700;
+const CAMERA_SWAY_FADE_SECONDS = 0.5;
+const MIN_POLAR_ANGLE = 0.25;
+const MAX_POLAR_ANGLE = Math.PI - MIN_POLAR_ANGLE;
 
 const KEYFRAMES: Record<PortfolioStep, { position: Vector3; target: Vector3; radius: number }> = {
   1: { position: new Vector3(5.35, 5.15, 9.1), target: new Vector3(0, 2.05, 0), radius: 4.75 },
@@ -90,7 +93,7 @@ export function CameraRig() {
   const sway = useRef({
     dragging: false,
     resumeAt: 0,
-    weight: 0,
+    fadeTime: 0,
     offset: new Vector3(),
     spherical: new Spherical(),
   }).current;
@@ -107,11 +110,11 @@ export function CameraRig() {
     step: null as PortfolioStep | null,
   }).current;
 
-  useFrame(({ camera, size }, elapsed) => {
+  useFrame(({ camera, size }, frameDelta) => {
     const orbit = controls.current;
     if (!orbit) return;
     const state = usePortfolioStore.getState();
-    const delta = Math.min(elapsed, 0.05);
+    const delta = Math.min(frameDelta, 0.05);
     const { activeStep } = state;
     const aspect = Math.max(0.05, size.width / Math.max(size.height, 1));
     if (camera instanceof PerspectiveCamera && Math.abs(camera.aspect - aspect) > 1e-4) {
@@ -172,19 +175,27 @@ export function CameraRig() {
 
   // Drei updates the orbit camera at priority -1. Only the rendered camera gets the sway.
   useFrame(({ camera, clock }, delta) => {
+    const orbit = controls.current;
+    if (!orbit) return;
     camera.position.copy(orbitCamera.position);
     camera.quaternion.copy(orbitCamera.quaternion);
-    const idle = !sway.dragging && performance.now() >= sway.resumeAt;
-    sway.weight = reducedMotion.matches ? 0 : MathUtils.damp(sway.weight, Number(idle), 6, Math.min(delta, 0.05));
-    if (sway.weight < 0.0001) return;
+    if (reducedMotion.matches || sway.dragging || performance.now() < sway.resumeAt) {
+      sway.fadeTime = 0;
+      return;
+    }
+    sway.fadeTime = Math.min(sway.fadeTime + delta, CAMERA_SWAY_FADE_SECONDS);
+    const weight = MathUtils.smoothstep(sway.fadeTime, 0, CAMERA_SWAY_FADE_SECONDS);
 
-    const time = clock.elapsedTime;
+    const phase = clock.elapsedTime * CAMERA_SWAY_SPEED;
     const { spherical, offset } = sway;
-    spherical.setFromVector3(offset.copy(orbitCamera.position).sub(motion.lookAt));
-    spherical.theta += Math.sin(time * CAMERA_SWAY_SPEED) * CAMERA_SWAY_YAW * sway.weight;
-    spherical.phi -= Math.sin(time * CAMERA_SWAY_PITCH_SPEED) * CAMERA_SWAY_PITCH * sway.weight;
-    camera.position.setFromSpherical(spherical.makeSafe()).add(motion.lookAt);
-    camera.lookAt(motion.lookAt);
+    spherical.setFromVector3(offset.copy(orbitCamera.position).sub(orbit.target));
+    spherical.theta += Math.sin(phase) * CAMERA_SWAY_YAW * weight;
+    spherical.phi = MathUtils.clamp(
+      spherical.phi - Math.sin(phase + CAMERA_SWAY_PITCH_PHASE) * CAMERA_SWAY_PITCH * weight,
+      orbit.minPolarAngle, orbit.maxPolarAngle,
+    );
+    camera.position.setFromSpherical(spherical).add(orbit.target);
+    camera.lookAt(orbit.target);
   });
 
   return (
@@ -192,8 +203,16 @@ export function CameraRig() {
       ref={controls}
       camera={orbitCamera}
       domElement={canvas}
-      onStart={() => { sway.dragging = true; }}
+      onStart={() => {
+        if (sway.dragging) return;
+        // Start dragging from the pose already on screen, including its current sway.
+        orbitCamera.position.copy(renderCamera.position);
+        orbitCamera.quaternion.copy(renderCamera.quaternion);
+        sway.dragging = true;
+        sway.fadeTime = 0;
+      }}
       onEnd={() => {
+        if (!sway.dragging) return;
         sway.dragging = false;
         sway.resumeAt = performance.now() + CAMERA_SWAY_IDLE_DELAY;
       }}
@@ -202,8 +221,8 @@ export function CameraRig() {
       dampingFactor={0.06}
       enableZoom={false}
       enablePan={false}
-      minPolarAngle={0.25}
-      maxPolarAngle={Math.PI - 0.25}
+      minPolarAngle={MIN_POLAR_ANGLE}
+      maxPolarAngle={MAX_POLAR_ANGLE}
     />
   );
 }
