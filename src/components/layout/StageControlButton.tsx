@@ -1,5 +1,6 @@
 import { Box, Focus, Orbit, RotateCcw, ScanLine, Ungroup } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { useTranslations } from '../../i18n/useTranslations';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 
 type Control = 'orbit' | 'reset' | 'explode' | 'overview';
@@ -8,24 +9,33 @@ type Props =
   | { control: Exclude<Control, 'overview'>; label?: string }
   | { control: 'overview'; onToggleView: () => void };
 
-const definitions: Record<Control, { icon: LucideIcon; label: string }> = {
-  orbit: { icon: Orbit, label: 'Orbit 360°' },
-  reset: { icon: RotateCcw, label: 'Reset Camera' },
-  explode: { icon: Ungroup, label: 'Explodir Peças' },
-  overview: { icon: ScanLine, label: 'Visão Completa' },
+const icons: Record<Control, LucideIcon> = {
+  orbit: Orbit,
+  reset: RotateCcw,
+  explode: Ungroup,
+  overview: ScanLine,
 };
 
 export function StageControlButton(props: Props) {
   const { control } = props;
-  const { icon, label } = definitions[control];
+  const t = useTranslations();
   const pressed = usePortfolioStore((state) => {
     if (control === 'orbit') return state.isOrbitEnabled;
     if (control === 'explode') return state.isExploded;
     if (control === 'overview') return state.selectedProjectId === null;
   });
 
-  const Icon = control === 'overview' ? (pressed ? Focus : Box) : icon;
-  const text = control === 'overview' ? (pressed ? 'Focar Bloco' : label) : props.label ?? label;
+  const defaultLabels: Record<Control, string> = {
+    orbit: t.common.controls.orbit,
+    reset: t.common.controls.reset,
+    explode: t.common.controls.explode,
+    overview: t.common.controls.fullView,
+  };
+
+  const Icon = control === 'overview' ? (pressed ? Focus : Box) : icons[control];
+  const text = control === 'overview'
+    ? (pressed ? t.common.controls.focusBlock : defaultLabels.overview)
+    : props.label ?? defaultLabels[control];
 
   const handleClick = () => {
     const store = usePortfolioStore.getState();

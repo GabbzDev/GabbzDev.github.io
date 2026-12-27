@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useTranslations } from '../i18n/useTranslations';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import type { PortfolioStep } from '../store/usePortfolioStore';
 import { CameraRig, INITIAL_CAMERA_POSITION } from './CameraRig';
@@ -10,7 +11,7 @@ import { HeroScene } from './sections/HeroScene';
 import { ProjectHubScene } from './sections/ProjectHubScene';
 import { StackTowerScene } from './sections/StackTowerScene';
 import { TimelineScene } from './sections/TimelineScene';
-class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class StageBoundary extends Component<{ children: ReactNode; fallbackText: string }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -20,7 +21,7 @@ class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean
   render() {
     return this.state.failed ? (
       <p role="status" className="grid h-full place-items-center text-center text-sm text-ink-secondary">
-        Visualização 3D indisponível neste navegador.
+        {this.props.fallbackText}
       </p>
     ) : this.props.children;
   }
@@ -56,6 +57,7 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
 function StageContent() {
   const [ready, setReady] = useState(false);
   const orbit = usePortfolioStore((state) => state.isOrbitEnabled);
+  const { common } = useTranslations();
 
   return (
     <div className="relative h-full w-full" data-orbit={orbit}>
@@ -100,7 +102,7 @@ function StageContent() {
         <FirstFrame onReady={() => setReady(true)} />
       </Canvas>
       <div className="stage-loader" data-ready={ready} role={ready ? undefined : 'status'} aria-hidden={ready}>
-        {!ready && <span className="sr-only">Carregando visualização 3D…</span>}
+        {!ready && <span className="sr-only">{common.loading3d}</span>}
         <span className="stage-loader-bricks" aria-hidden="true"><i /><i /><i /></span>
       </div>
     </div>
@@ -108,5 +110,6 @@ function StageContent() {
 }
 
 export function StageCanvas() {
-  return <StageBoundary><StageContent /></StageBoundary>;
+  const { common } = useTranslations();
+  return <StageBoundary fallbackText={common.webglFallback}><StageContent /></StageBoundary>;
 }

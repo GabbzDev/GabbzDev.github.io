@@ -5,6 +5,7 @@ import { MathUtils } from 'three';
 import type { Group } from 'three';
 import { STACK_LAYERS } from '../../data/stack';
 import type { StackLayer } from '../../data/stack';
+import { TRANSLATIONS } from '../../i18n/translations';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { ProceduralBrick } from '../primitives/ProceduralBrick';
 import { ProceduralMinifig } from '../primitives/ProceduralMinifig';
@@ -21,8 +22,10 @@ const STEEL = '#818a98';
 const DARK_STEEL = '#657180';
 
 function LayerLabels({ layer }: { layer: StackLayer }) {
+  const locale = usePortfolioStore((state) => state.locale);
+  const localized = TRANSLATIONS[locale].step2.stackLayers[layer.id];
   const ink = layer.id === 'languages' ? '#30240a' : '#fff';
-  const technologies = layer.items.join(' · ');
+  const technologies = localized.items.join(' · ');
   return (
     <group position={[0, 0, FRONT + 0.025]}>
       <Text
@@ -38,7 +41,7 @@ function LayerLabels({ layer }: { layer: StackLayer }) {
         textAlign="center"
         sdfGlyphSize={64}
       >
-        {layer.title}
+        {localized.title}
       </Text>
       <Text
         position-y={0.37}

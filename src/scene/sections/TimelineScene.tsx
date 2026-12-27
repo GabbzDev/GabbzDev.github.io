@@ -7,6 +7,8 @@ import { EXPERIENCES } from '../../data/experience';
 import type { ExperienceItem } from '../../data/experience';
 import { PROFILE } from '../../data/profile';
 import type { Vec3Tuple } from '../../data/projects';
+import { TRANSLATIONS } from '../../i18n/translations';
+import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { Cylinder, GRAPHITE, LEGO_YELLOW, Part } from '../modules/moduleParts';
 import { createGreetingTexture, createPlacardTexture } from '../modules/moduleTextures';
 import { RoundBaseplate } from '../modules/RoundBaseplate';
@@ -65,11 +67,13 @@ function Desk() {
 }
 
 function ContactPlacard() {
+  const locale = usePortfolioStore((state) => state.locale);
+  const placardTitle = TRANSLATIONS[locale].step4.contactPlacardTitle;
   const contact = useMemo(() => createPlacardTexture({
-    title: 'Contato',
+    title: placardTitle,
     lines: [PROFILE.contact.email],
     footer: PROFILE.contact.githubHandle,
-  }), []);
+  }), [placardTitle]);
   useEffect(() => () => contact.dispose(), [contact]);
 
   return (

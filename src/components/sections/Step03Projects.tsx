@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUpRight, Code2, Github } from 'lucide-react';
 import { PROFILE } from '../../data/profile';
 import { PROJECTS } from '../../data/projects';
+import { useTranslations } from '../../i18n/useTranslations';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { InteractivePill } from '../layout/InteractivePill';
 import { LegoButton } from '../layout/LegoButton';
@@ -8,26 +9,24 @@ import { StageControlButton } from '../layout/StageControlButton';
 import { StepBadge } from '../layout/StepBadge';
 
 const published = PROJECTS.filter(({ status }) => status !== 'coming-soon');
-const moduleLabels: Record<string, string> = {
-  'smp-combat-system': 'Sistema Modular SMP',
-  'expansion-slot': 'Slot #04+ Em Expansão',
-};
 
 function ordinal(value: number) {
   return String(value).padStart(2, '0');
 }
 
 export function Step03Projects() {
+  const { common, step3 } = useTranslations();
   const selectedId = usePortfolioStore((state) => state.selectedProjectId);
   const hoveredId = usePortfolioStore((state) => state.hoveredProjectId);
   const selectProject = usePortfolioStore((state) => state.selectProject);
   const setHoveredProject = usePortfolioStore((state) => state.setHoveredProject);
   const lastSelected = usePortfolioStore((state) => state.lastSelectedProjectId) ?? published[0]?.id ?? null;
   const project = PROJECTS.find(({ id }) => id === selectedId);
+  const localizedProject = project ? step3.projects[project.id] : undefined;
   const position = project ? published.indexOf(project) : -1;
   const counter = position >= 0
     ? ordinal(position + 1) + ' / ' + ordinal(published.length)
-    : project?.code ?? 'VISÃO COMPLETA';
+    : localizedProject?.code ?? project?.code ?? step3.fullViewCounter;
 
   const clearHover = (id: string) => {
     if (usePortfolioStore.getState().hoveredProjectId === id) setHoveredProject(null);
@@ -37,13 +36,15 @@ export function Step03Projects() {
     <section id="projetos" data-step="3" aria-labelledby="projects-title" className="py-12 lg:py-16">
       <div className="chapter-shell">
         <header className="text-center">
-          <StepBadge step={3} label="CONSTRUÇÃO MODULAR" />
-          <h2 id="projects-title" className="chapter-title mt-4">PROJETOS EM DESTAQUE</h2>
+          <StepBadge step={3} label={step3.badge} />
+          <h2 id="projects-title" className="chapter-title mt-4">{step3.title}</h2>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <p className="rounded-full border border-[#F0D275] bg-[#FFF7D6] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider">
               {counter}
             </p>
-            {project?.stack.map((item) => <span key={item} className="tech-tag">{item}</span>)}
+            {(localizedProject?.stack ?? project?.stack)?.map((item) => (
+              <span key={item} className="tech-tag">{item}</span>
+            ))}
           </div>
         </header>
 
@@ -52,28 +53,25 @@ export function Step03Projects() {
             <InteractivePill />
             <div data-stage-window className="stage-window w-full" />
             <div className="flex flex-wrap justify-center gap-2 lg:hidden">
-              <StageControlButton control="explode" label="Explodir Construção" />
+              <StageControlButton control="explode" label={common.controls.explodeBuild} />
               <StageControlButton control="orbit" />
             </div>
           </div>
 
           <article className="studio-card lg:col-start-1 lg:row-start-1" aria-labelledby="specs-title">
-            <h3 id="specs-title" className="card-title">ESPECIFICAÇÕES DO BLOCO</h3>
-            <p className="mt-3 text-sm font-semibold">{project?.role ?? 'Base modular com três projetos'}</p>
+            <h3 id="specs-title" className="card-title">{step3.specsTitle}</h3>
+            <p className="mt-3 text-sm font-semibold">{localizedProject?.role ?? step3.defaultRole}</p>
             <ul className="mt-3 grid gap-2.5 text-sm leading-relaxed text-ink-secondary">
-              {(project?.highlights ?? [
-                'Um núcleo de sistemas Linux, um módulo de automação audiovisual e uma ala de simulação multiplayer.',
-                'A base mantém um encaixe livre para futuros projetos.',
-              ]).map((highlight) => (
+              {(localizedProject?.highlights ?? step3.defaultHighlights).map((highlight) => (
                 <li key={highlight} className="flex items-start gap-2.5">
                   <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-lego-yellow" />
                   <span>{highlight}</span>
                 </li>
               ))}
             </ul>
-            {project && (
+            {localizedProject && (
               <dl className="mt-4 grid gap-2 border-t border-gray-100 pt-4 text-xs">
-                {project.metrics.map(({ label, value }) => (
+                {localizedProject.metrics.map(({ label, value }) => (
                   <div key={label} className="grid grid-cols-[auto_1fr] gap-x-3">
                     <dt className="font-semibold">{label}</dt>
                     <dd className="text-right text-ink-secondary">{value}</dd>
@@ -84,7 +82,7 @@ export function Step03Projects() {
           </article>
 
           <aside className="studio-card lg:col-start-3 lg:row-start-1" aria-labelledby="modules-title">
-            <h3 id="modules-title" className="card-title">ESTRUTURA COMPLETA</h3>
+            <h3 id="modules-title" className="card-title">{step3.structureTitle}</h3>
             <ul className="mt-3 grid gap-1">
               {PROJECTS.map((module) => (
                 <li key={module.id}>
@@ -101,7 +99,9 @@ export function Step03Projects() {
                     onBlur={() => clearHover(module.id)}
                   >
                     <span className="size-2 shrink-0 rounded-sm" aria-hidden="true" style={{ backgroundColor: module.color }} />
-                    <span className="font-semibold">{moduleLabels[module.id] ?? module.title}</span>
+                    <span className="font-semibold">
+                      {step3.moduleLabels[module.id] ?? step3.projects[module.id]?.title ?? module.title}
+                    </span>
                     <ArrowUpRight size={13} aria-hidden="true" className="ml-auto shrink-0 text-gray-500" />
                   </button>
                 </li>
@@ -114,32 +114,32 @@ export function Step03Projects() {
 
           <div className="grid gap-5 lg:col-span-3 lg:row-start-2 lg:grid-cols-[1fr_minmax(0,620px)_1fr] lg:items-center">
             <div className="col-start-1 row-start-1 hidden items-start justify-center gap-2 lg:flex lg:justify-self-end">
-              <StageControlButton control="explode" label="Explodir Construção" />
+              <StageControlButton control="explode" label={common.controls.explodeBuild} />
               <StageControlButton control="orbit" />
             </div>
             <article className="studio-card col-span-2 row-start-2 text-center lg:col-span-1 lg:col-start-2 lg:row-start-1" aria-live="polite">
-              <h3 className="text-xl font-extrabold sm:text-2xl">{project?.title ?? 'A construção completa'}</h3>
+              <h3 className="text-xl font-extrabold sm:text-2xl">{localizedProject?.title ?? step3.defaultTitle}</h3>
               <p className="mx-auto mt-2 max-w-[46ch] text-sm leading-relaxed text-ink-secondary">
-                {project?.summary ?? 'Escolha um módulo para conhecer o projeto, suas tecnologias e seu papel na construção.'}
+                {localizedProject?.summary ?? step3.defaultSummary}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-4">
                 {project?.githubUrl && (
                   <LegoButton href={project.githubUrl} target="_blank" rel="noopener noreferrer" variant="primary">
-                    <Code2 size={15} aria-hidden="true" /> Ver Código (GitHub)
+                    <Code2 size={15} aria-hidden="true" /> {step3.viewCode}
                   </LegoButton>
                 )}
                 {project?.demoUrl && (
                   <LegoButton href={project.demoUrl} target="_blank" rel="noopener noreferrer">
-                    Ver Detalhes / Demo <ArrowUpRight size={15} aria-hidden="true" />
+                    {step3.viewDemo} <ArrowUpRight size={15} aria-hidden="true" />
                   </LegoButton>
                 )}
                 {!project?.demoUrl && (project ? (
                   <span className="rounded-lg border border-dashed border-gray-300 px-3 py-2 text-xs font-semibold text-ink-secondary">
-                    Em Desenvolvimento
+                    {step3.inDevelopment}
                   </span>
                 ) : (
                   <LegoButton onClick={() => selectProject(lastSelected)}>
-                    <ArrowDown size={15} className="-rotate-90" aria-hidden="true" /> Focar Bloco
+                    <ArrowDown size={15} className="-rotate-90" aria-hidden="true" /> {step3.focusBlock}
                   </LegoButton>
                 ))}
               </div>

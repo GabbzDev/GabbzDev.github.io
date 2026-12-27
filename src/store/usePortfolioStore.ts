@@ -1,5 +1,9 @@
 import { create } from 'zustand';
+import { detectLocale, persistLocale, syncDocumentLocale } from '../i18n/detectLocale';
+import type { Locale } from '../i18n/detectLocale';
+import { TRANSLATIONS } from '../i18n/translations';
 
+export type { Locale };
 export type PortfolioStep = 1 | 2 | 3 | 4;
 export const PORTFOLIO_STEPS = [1, 2, 3, 4] as const;
 
@@ -12,6 +16,7 @@ export interface PortfolioState {
   isExploded: boolean;
   isOrbitEnabled: boolean;
   cameraResetTick: number;
+  locale: Locale;
 
   setScrollProgress: (progress: number) => void;
   selectProject: (projectId: string | null) => void;
@@ -22,9 +27,14 @@ export interface PortfolioState {
   toggleOrbitEnabled: () => void;
   triggerCameraReset: () => void;
   resetView: () => void;
+  setLocale: (locale: Locale) => void;
+  toggleLocale: () => void;
 }
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+
+const initialLocale = detectLocale();
+syncDocumentLocale(initialLocale, TRANSLATIONS[initialLocale].meta);
 
 export const usePortfolioStore = create<PortfolioState>((set) => ({
   scrollProgress: 0,
@@ -35,6 +45,7 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
   isExploded: false,
   isOrbitEnabled: false,
   cameraResetTick: 0,
+  locale: initialLocale,
 
   setScrollProgress: (progress) => {
     const scrollProgress = clamp01(progress);
@@ -77,4 +88,18 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
       isOrbitEnabled: false,
       cameraResetTick: state.cameraResetTick + 1,
     })),
+
+  setLocale: (locale) => {
+    persistLocale(locale);
+    syncDocumentLocale(locale, TRANSLATIONS[locale].meta);
+    set({ locale });
+  },
+
+  toggleLocale: () =>
+    set((state) => {
+      const next: Locale = state.locale === 'pt' ? 'en' : 'pt';
+      persistLocale(next);
+      syncDocumentLocale(next, TRANSLATIONS[next].meta);
+      return { locale: next };
+    }),
 }));
