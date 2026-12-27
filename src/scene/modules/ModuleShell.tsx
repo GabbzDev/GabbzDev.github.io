@@ -2,7 +2,7 @@ import { useThree } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { Color, MathUtils } from 'three';
+import { Color, MathUtils, ShaderChunk } from 'three';
 import type { Group, Material, Mesh, Object3D } from 'three';
 import type { ProjectModule } from '../../data/projects';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
@@ -60,6 +60,30 @@ interface DimBase {
 type DimmableMaterial = Material & { color?: Color };
 
 const grayTarget = new Color();
+const DIMMABLE_OPAQUE_CHUNK = ShaderChunk.opaque_fragment.replace(
+  /#ifdef OPAQUE[\s\S]*?#endif/,
+  '',
+);
+
+/**
+ * Pre-patches the fragment shader on mount so toggling `material.transparent` during dimming
+ * never needs `material.needsUpdate = true` or triggers a WebGL program recompilation on click.
+ */
+function prepareDimmableShader(material: DimmableMaterial) {
+  if (material.userData.dimShaderReady === true) return;
+  material.userData.dimShaderReady = true;
+  const previousCompile = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previousCompile?.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      DIMMABLE_OPAQUE_CHUNK,
+    );
+  };
+  const previousCacheKey = material.customProgramCacheKey;
+  material.customProgramCacheKey = () => `${previousCacheKey.call(material)}|dimmable`;
+  material.needsUpdate = true;
+}
 
 function dimMaterial(base: DimBase, dim: number) {
   const { material } = base;
@@ -69,12 +93,8 @@ function dimMaterial(base: DimBase, dim: number) {
     material.color.copy(base.color).lerp(grayTarget.setRGB(gray, gray, gray), DIM_DESATURATION * dim);
   }
   material.opacity = base.opacity * (1 - DIM_OPACITY * dim);
-  const transparent = base.transparent || dim > 0.01;
+  material.transparent = base.transparent || dim > 0.01;
   material.depthWrite = base.depthWrite && !(dim > 0.01);
-  if (material.transparent !== transparent) {
-    material.transparent = transparent;
-    material.needsUpdate = true;
-  }
 }
 
 function collectDimmableMaterials(object: Object3D, materials: Set<DimmableMaterial>) {
@@ -168,6 +188,7 @@ export function ModuleShell({
       const materials = new Set<DimmableMaterial>();
       collectDimmableMaterials(root, materials);
       dimMaterials.current = Array.from(materials, (material) => {
+        prepareDimmableShader(material);
         const original = originals.get(material);
         if (original) return original;
         const base = {

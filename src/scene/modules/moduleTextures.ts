@@ -164,6 +164,22 @@ export function createBeltTexture() {
   return texture;
 }
 
+let sharedTimelineTexture: CanvasTexture | null = null;
+let sharedBeltBaseTexture: CanvasTexture | null = null;
+
+/** Shared static timeline texture pre-created once so project modules never rebuild it on switch. */
+export function getSharedTimelineTexture(): CanvasTexture {
+  return (sharedTimelineTexture ??= createTimelineTexture());
+}
+
+/** Pre-created belt texture cloned per conveyor instance so offset scrolling stays independent. */
+export function createSharedBeltInstance(): CanvasTexture {
+  const base = (sharedBeltBaseTexture ??= createBeltTexture());
+  const instance = base.clone();
+  instance.needsUpdate = true;
+  return instance;
+}
+
 export const GREETING_TEXTURE_SIZE = { width: 960, height: 540 };
 /** Position of the connection-icon hub, as a fraction of the screen (x right, y down). */
 export const GREETING_NODE_UV = { x: 0.77, y: 0.5 };

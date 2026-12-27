@@ -128,7 +128,28 @@ export function useScrollSync(
       onUpdate: sync,
       onRefresh: refresh,
     });
-    const layoutObserver = new ResizeObserver(() => ScrollTrigger.refresh());
+    let lastViewportWidth = window.innerWidth;
+    let lastViewportHeight = window.innerHeight;
+    let refreshTimer: number | undefined;
+    let ignoreInitialObserver = true;
+
+    const layoutObserver = new ResizeObserver(() => {
+      if (ignoreInitialObserver) {
+        ignoreInitialObserver = false;
+        return;
+      }
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      const viewportChanged =
+        window.innerWidth !== lastViewportWidth || window.innerHeight !== lastViewportHeight;
+      lastViewportWidth = window.innerWidth;
+      lastViewportHeight = window.innerHeight;
+      // Avoid synchronous ScrollTrigger.refresh() layout reads mid-animation when clicking projects;
+      // defer content-only height adjustments until the 60fps camera/spring transition settles.
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = undefined;
+        ScrollTrigger.refresh();
+      }, viewportChanged ? 16 : 480);
+    });
     layoutObserver.observe(main);
     windows.forEach((element) => layoutObserver.observe(element));
     anchors.forEach(({ element }) => layoutObserver.observe(element));
@@ -138,6 +159,7 @@ export function useScrollSync(
     refresh();
 
     return () => {
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
       unsubscribe();
       layoutObserver.disconnect();
       trigger.kill();

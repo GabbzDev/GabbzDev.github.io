@@ -1,11 +1,10 @@
-import { Component, lazy, Suspense, useEffect, useState } from 'react';
+import { Component, Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { resolveModelUrl } from '../models/loadModel';
 import { MINIFIG_MODEL_PATH } from '../models/registry';
+import LegoModelAsset from './LegoModelAsset';
 import type { LegoModelAssetProps } from './LegoModelAsset';
 import { MINIFIG_ABS_FINISH } from './legoMetrics';
-
-const LegoModelAsset = lazy(() => import('./LegoModelAsset'));
 
 interface LegoModelSlotProps extends Omit<LegoModelAssetProps, 'url' | 'absFinish'> {
   modelPath?: string;

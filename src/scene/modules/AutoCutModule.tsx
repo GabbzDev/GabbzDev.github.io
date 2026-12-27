@@ -11,7 +11,7 @@ import type { ModuleProps } from './moduleLayout';
 import {
   CHARCOAL, Cylinder, GRAPHITE, LEGO_RED, LEGO_YELLOW, Part, Rod, STEEL,
 } from './moduleParts';
-import { createBeltTexture, createTimelineTexture } from './moduleTextures';
+import { createSharedBeltInstance, getSharedTimelineTexture } from './moduleTextures';
 
 const ISLAND_TOP = PLATE_HEIGHT;
 const BELT_X = -0.85;
@@ -57,7 +57,7 @@ function SilenceBrick({ index }: { index: number }) {
 }
 
 function ConveyorBelt() {
-  const belt = useMemo(createBeltTexture, []);
+  const belt = useMemo(createSharedBeltInstance, []);
   const scanner = useRef<Mesh>(null);
   belt.repeat.set(1, 5);
 
@@ -113,11 +113,9 @@ function SilenceBin() {
 }
 
 function TimelineMonitor({ position }: { position: Vec3Tuple }) {
-  const texture = useMemo(createTimelineTexture, []);
+  const texture = useMemo(getSharedTimelineTexture, []);
   const playhead = useRef<Group>(null);
   const progress = useRef<Mesh>(null);
-
-  useEffect(() => () => texture.dispose(), [texture]);
 
   useFrame(({ clock }) => {
     const cycle = (clock.elapsedTime / 7) % 1;
@@ -132,7 +130,7 @@ function TimelineMonitor({ position }: { position: Vec3Tuple }) {
     <group position={position}>
       <ProceduralBrick width={2} depth={1} height={0.22} color={CHARCOAL} flatTop />
       <Part size={[0.17, 0.34, 0.1]} color={GRAPHITE} position-y={0.37} radius={0.03} />
-      <group position-y={0.84 + 0.46} rotation-x={-0.08}>
+      <group position-y={0.84 + 0.11} rotation-x={-0.08}>
         <Part size={[1.5, 0.92, 0.1]} color={CHARCOAL} radius={0.05} />
         <mesh position-z={0.052}>
           <planeGeometry args={[1.38, 0.8]} />

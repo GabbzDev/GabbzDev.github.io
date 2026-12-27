@@ -45,7 +45,12 @@ export function ProceduralBrick({
     material.emissive.set(emissive);
     const hasEmission = material.emissive.r > 0 || material.emissive.g > 0 || material.emissive.b > 0;
     const finish = imperfections && !hasEmission ? ABS_FINISH : CLEAN_ABS_FINISH;
-    if (material.roughnessMap !== finish.roughnessMap || material.bumpMap !== finish.bumpMap) {
+    if (
+      material.map !== finish.map ||
+      material.roughnessMap !== finish.roughnessMap ||
+      material.clearcoatRoughnessMap !== finish.clearcoatRoughnessMap ||
+      material.normalMap !== finish.normalMap
+    ) {
       material.needsUpdate = true;
     }
     material.setValues(finish);

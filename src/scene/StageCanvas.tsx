@@ -8,6 +8,7 @@ import { usePortfolioStore } from '../store/usePortfolioStore';
 import type { PortfolioStep } from '../store/usePortfolioStore';
 import { AnimationStepContext, stepTime } from './animation/stopMotion';
 import { CameraRig, INITIAL_CAMERA_POSITION } from './CameraRig';
+import { getAllAbsImperfectionTextures } from './primitives/absImperfections';
 import { HeroScene } from './sections/HeroScene';
 import { ProjectHubScene } from './sections/ProjectHubScene';
 import { StackTowerScene } from './sections/StackTowerScene';
@@ -49,6 +50,65 @@ function loadsFinished({ active, progress, loaded, total }: ReturnType<typeof us
   return !active && (progress === 100 || loaded === total);
 }
 
+const TEXTURE_SLOTS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'clearcoatRoughnessMap',
+  'metalnessMap',
+  'emissiveMap',
+  'bumpMap',
+  'alphaMap',
+  'aoMap',
+] as const;
+
+type TroikaTextObject = THREE.Object3D & {
+  sync?: (callback?: () => void) => void;
+  textRenderInfo?: unknown;
+};
+
+function syncTroikaTexts(root: THREE.Object3D): Promise<void> {
+  const pending: Promise<void>[] = [];
+  root.traverse((node) => {
+    const textNode = node as TroikaTextObject;
+    if (typeof textNode.sync !== 'function') return;
+    if (textNode.textRenderInfo) return;
+    pending.push(
+      new Promise<void>((resolve) => {
+        const timeout = window.setTimeout(resolve, 600);
+        textNode.sync?.(() => {
+          window.clearTimeout(timeout);
+          resolve();
+        });
+      }),
+    );
+  });
+  return pending.length > 0 ? Promise.all(pending).then(() => undefined) : Promise.resolve();
+}
+
+function warmUpSceneTextures(gl: THREE.WebGLRenderer, root: THREE.Scene) {
+  const textures = new Set<THREE.Texture>(getAllAbsImperfectionTextures());
+  if (root.environment) textures.add(root.environment);
+  if (root.background instanceof THREE.Texture) textures.add(root.background);
+
+  root.traverse((node) => {
+    const rawMaterial = (node as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (!rawMaterial) return;
+    const list = Array.isArray(rawMaterial) ? rawMaterial : [rawMaterial];
+    for (const material of list) {
+      const record = material as unknown as Record<string, unknown>;
+      for (const slot of TEXTURE_SLOTS) {
+        const candidate = record[slot];
+        if (candidate instanceof THREE.Texture) textures.add(candidate);
+      }
+    }
+  });
+
+  for (const texture of textures) {
+    gl.initTexture(texture);
+  }
+}
+
 function SceneReadiness() {
   const assetsReady = useProgress(loadsFinished);
   const { gl, scene, camera, size } = useThree();
@@ -69,13 +129,40 @@ function SceneReadiness() {
       const sections = scene.children.filter((child) => child.userData.portfolioStep);
       const visibility = sections.map((section) => section.visible);
       try {
-        // Lights differ per section. Warm their shader variants and upload visible meshes
-        // behind the preloader while keeping the same scene, materials and renderer.
+        // Upload all procedural/GLTF textures up front behind the preloader overlay.
+        warmUpSceneTextures(gl, scene);
+
+        // Lights and hidden sub-assemblies (e.g. project layer/connector pins, dimmable modules,
+        // Troika SDF labels) differ per section. Temporarily reveal hidden descendants per section
+        // so all VBOs, textures and shader variants compile before the first user interaction.
         for (const section of sections) {
           for (const child of sections) child.visible = child === section;
-          gl.compile(scene, camera);
-          gl.shadowMap.needsUpdate = true;
-          gl.render(scene, camera);
+
+          const hiddenNodes: THREE.Object3D[] = [];
+          const hiddenMaterials: THREE.Material[] = [];
+          section.traverse((node) => {
+            if (node !== section && !node.visible) {
+              hiddenNodes.push(node);
+              node.visible = true;
+            }
+            const rawMaterial = (node as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+            if (!rawMaterial) return;
+            for (const mat of Array.isArray(rawMaterial) ? rawMaterial : [rawMaterial]) {
+              if (!mat.visible) {
+                hiddenMaterials.push(mat);
+                mat.visible = true;
+              }
+            }
+          });
+
+          try {
+            gl.compile(scene, camera);
+            gl.shadowMap.needsUpdate = true;
+            gl.render(scene, camera);
+          } finally {
+            for (const node of hiddenNodes) node.visible = false;
+            for (const mat of hiddenMaterials) mat.visible = false;
+          }
         }
       } catch (error) {
         console.error('Failed to compile the initial WebGL scene', error);
@@ -83,6 +170,8 @@ function SceneReadiness() {
       } finally {
         sections.forEach((section, index) => { section.visible = visibility[index]; });
         gl.shadowMap.needsUpdate = true;
+        // Render 1 clean initial frame with the actual active section visibility restored.
+        gl.render(scene, camera);
       }
       return true;
     };
@@ -93,7 +182,7 @@ function SceneReadiness() {
       return Math.abs(clientWidth / clientHeight - perspective.aspect) < 0.01;
     };
 
-    void document.fonts.ready.then(() => {
+    void Promise.all([document.fonts.ready, syncTroikaTexts(scene)]).then(() => {
       if (cancelled) return;
       frame = requestAnimationFrame(() => {
         if (!syncProjectionAndCompile()) return;
