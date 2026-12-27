@@ -10,6 +10,7 @@ import { HeroScene } from './sections/HeroScene';
 import { ProjectHubScene } from './sections/ProjectHubScene';
 import { StackTowerScene } from './sections/StackTowerScene';
 import { TimelineScene } from './sections/TimelineScene';
+import { getStageExitBlend } from './stageScroll';
 
 class EnvironmentBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -29,14 +30,18 @@ function StageSection({ step, children }: { step: PortfolioStep; children: React
 
   useFrame((_, delta) => {
     if (!group.current) return;
-    const active = usePortfolioStore.getState().activeStep === step;
-    const scale = THREE.MathUtils.damp(group.current.scale.x, active ? 1 : 0, active ? 7 : 15, delta);
+    const state = usePortfolioStore.getState();
+    const active = state.activeStep === step;
+    const exit = active ? getStageExitBlend(state) : 0;
+    const scale = THREE.MathUtils.damp(group.current.scale.x, active ? 1 - exit * 0.24 : 0, active ? 7 : 15, delta);
+    const height = active ? -exit * 0.55 : step < state.activeStep ? -0.55 : 0.48;
     group.current.scale.setScalar(scale);
+    group.current.position.y = THREE.MathUtils.damp(group.current.position.y, height, 8, delta);
     group.current.visible = scale > 0.025;
-  });
+  }, -1.75);
 
   return (
-    <group ref={group} visible={initiallyActive} scale={initiallyActive ? 1 : 0}>
+    <group ref={group} visible={initiallyActive} scale={initiallyActive ? 1 : 0} position-y={initiallyActive ? 0 : 0.48}>
       {children}
     </group>
   );

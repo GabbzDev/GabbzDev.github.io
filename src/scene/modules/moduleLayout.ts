@@ -47,15 +47,15 @@ export const MODULE_LAYOUT: Record<string, ModuleLayout> = {
     contentOffset: [0.4, 0, 0],
     bottomY: -0.6,
     footprint: [2, 3],
-    frameCenter: [0.4, 0.65, 0],
+    frameCenter: [0.4, 0.92, 0],
     frameRadius: 2.35,
   },
   'expansion-slot': {
     contentOffset: [-0.4, 0, 0],
     bottomY: -0.4,
     footprint: [2, 2],
-    frameCenter: [-0.4, 0.7, -0.2],
-    frameRadius: 2.2,
+    frameCenter: [-0.45, 0.91, -0.29],
+    frameRadius: 2.35,
   },
 };
 
@@ -89,5 +89,3 @@ export function getExplodeOffset(project: ProjectModule): Vec3Tuple {
 /** Bounding spheres (world space) for the two un-focused hub views. */
 export const HUB_OVERVIEW_FRAME = { center: [0, 1.5, 0.1] as Vec3Tuple, radius: 4.2 };
 export const HUB_EXPLODED_FRAME = { center: [0, 3.2, 0.1] as Vec3Tuple, radius: 5.1 };
-
-export const FAREWELL_FRAME = { center: [0, 1.55, -0.1] as Vec3Tuple, radius: 3.7 };

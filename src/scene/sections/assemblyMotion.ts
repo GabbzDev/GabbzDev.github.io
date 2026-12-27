@@ -8,7 +8,7 @@ export function useAssemblyTime(step: PortfolioStep) {
   const wasActive = useRef(false);
   useFrame((_, delta) => {
     const active = usePortfolioStore.getState().activeStep === step;
-    if (active) time.current = wasActive.current ? time.current + Math.min(delta, 0.05) : 0;
+    if (active) time.current = wasActive.current ? time.current + delta : 0;
     wasActive.current = active;
   }, -0.5);
   return time;
