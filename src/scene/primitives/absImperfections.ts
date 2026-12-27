@@ -1,33 +1,22 @@
 import { CanvasTexture, NoColorSpace, RepeatWrapping } from 'three';
 
-export const ABS_IMPERFECTION_CONFIG = {
-  size: 1024,
-  anisotropy: 8,
-  polishedGray: 54,
-  oilGray: 207,
-  ridgeGray: 245,
-  scratchGrayMin: 170,
-  scratchGrayMax: 230,
-  scratchCount: 210,
-  mediumScratchCount: 14,
-  edgeMarkCount: 18,
-  bumpScale: 0.0095,
-  minifigBumpScale: 0.0075,
-  baseRoughness: 0.52,
-  clearcoat: 0.78,
-  clearcoatRoughness: 0.65,
-};
-
-const SIZE = ABS_IMPERFECTION_CONFIG.size;
+const SIZE = 1024;
+const ANISOTROPY = 16;
+const POLISHED_GRAY = 49;
+const BUMP_BASE = 128;
 const TAU = Math.PI * 2;
+
+// A 32 mm (4-stud) reference face puts these contacts at roughly 15-17 mm wide.
 const FINGERPRINTS = [
-  [168, 188, 132, 83, -0.58],
-  [602, 160, 145, 91, 0.34],
-  [438, 496, 167, 113, -0.83],
-  [854, 598, 127, 80, 0.63],
-  [226, 826, 146, 93, 0.22],
-  [692, 869, 131, 72, -0.34],
-] as const;
+  { x: 253, y: 234, radius: 268, aspect: 0.64, angle: -0.5, oil: 173 },
+  { x: 778, y: 785, radius: 239, aspect: 0.66, angle: 0.48, oil: 157 },
+];
+
+const WEAR_CLUSTERS = [
+  { x: 245, y: 336, radius: 171 },
+  { x: 651, y: 152, radius: 118 },
+  { x: 805, y: 702, radius: 167 },
+];
 
 interface AbsImperfectionMaps {
   roughnessMap: CanvasTexture | null;
@@ -41,106 +30,201 @@ function gray(value: number, alpha = 1) {
   return `rgba(${value}, ${value}, ${value}, ${alpha})`;
 }
 
-function drawFingerprints(context: CanvasRenderingContext2D) {
-  const { oilGray, ridgeGray } = ABS_IMPERFECTION_CONFIG;
-  for (const [x, y, width, height, angle] of FINGERPRINTS) {
-    context.save();
-    context.translate(x, y);
-    context.rotate(angle);
-    context.scale(1, height / width);
+function drawOil(roughness: CanvasRenderingContext2D) {
+  for (const { x, y, radius, aspect, angle, oil } of FINGERPRINTS) {
+    roughness.save();
+    roughness.translate(x, y);
+    roughness.rotate(angle);
+    roughness.scale(1, aspect);
 
-    const oil = context.createRadialGradient(-width * 0.22, width * 0.12, 0, 0, 0, width);
-    oil.addColorStop(0, gray(oilGray));
-    oil.addColorStop(0.42, gray(oilGray, 0.85));
-    oil.addColorStop(0.75, gray(oilGray - 20, 0.35));
-    oil.addColorStop(1, gray(oilGray, 0));
-    context.fillStyle = oil;
-    context.fillRect(-width, -width, width * 2, width * 2);
+    const film = roughness.createRadialGradient(-radius * 0.18, radius * 0.08, 0, 0, 0, radius);
+    film.addColorStop(0, gray(oil, 0.88));
+    film.addColorStop(0.37, gray(oil, 0.66));
+    film.addColorStop(0.72, gray(oil, 0.25));
+    film.addColorStop(1, gray(oil, 0));
+    roughness.fillStyle = film;
+    roughness.fillRect(-radius, -radius, radius * 2, radius * 2);
 
-    // Offset the core and leave arcs open where pressure falls off toward the fingertip.
-    context.strokeStyle = gray(ridgeGray);
-    context.lineCap = 'round';
-    for (let radius = 10; radius < width * 0.96; radius += 7.5) {
-      const t = radius / width;
-      const start = -0.9 + Math.sin(radius * 0.13) * 0.21;
-      const sweep = 5.18 - t * 1.35 + 0.44 * Math.sin(radius * 0.09);
-      context.lineWidth = 3.4 + Math.sin(radius * 0.17) * 0.75;
-      context.globalAlpha = (1 - t ** 3) * (0.88 + 0.12 * Math.cos(radius * 0.21));
-      context.beginPath();
-      context.ellipse(-width * 0.14 + radius * 0.12, radius * 0.09,
-        radius, radius * 0.89, radius * 0.001, start, start + sweep);
-      context.stroke();
+    const ridges = roughness.createRadialGradient(-radius * 0.24, radius * 0.09, 0, 0, 0, radius);
+    ridges.addColorStop(0, gray(185, 0.55));
+    ridges.addColorStop(0.56, gray(185, 0.35));
+    ridges.addColorStop(1, gray(185, 0));
+    roughness.strokeStyle = ridges;
+    for (let ridge = 15; ridge < radius; ridge += 10 + 1.4 * Math.sin(ridge * 0.09)) {
+      const start = -1.55 + 0.28 * Math.sin(ridge * 0.035);
+      const sweep = 4.45 - ridge / radius + 0.22 * Math.cos(ridge * 0.046);
+      roughness.lineWidth = 1.15 + 0.3 * Math.cos(ridge * 0.11);
+      roughness.beginPath();
+      roughness.ellipse(-radius * 0.24 + ridge * 0.17, radius * 0.09 - ridge * 0.08,
+        ridge, ridge * 0.9, ridge * 0.0012, start, start + sweep);
+      roughness.stroke();
     }
-    context.restore();
+    roughness.restore();
   }
 }
 
-function drawWear(context: CanvasRenderingContext2D, bump: boolean) {
-  const { scratchCount, mediumScratchCount, edgeMarkCount, scratchGrayMin, scratchGrayMax } = ABS_IMPERFECTION_CONFIG;
+function drawScuffs(roughness: CanvasRenderingContext2D) {
+  for (const [x, y, radius, angle] of [[386, 648, 62, -0.64], [713, 372, 47, 0.75], [118, 539, 37, -0.29]]) {
+    roughness.save();
+    roughness.translate(x, y);
+    roughness.rotate(angle);
+    roughness.scale(1, 0.42);
+    const scuff = roughness.createRadialGradient(-radius * 0.14, 0, 0, 0, 0, radius);
+    scuff.addColorStop(0, gray(105, 0.38));
+    scuff.addColorStop(0.5, gray(105, 0.19));
+    scuff.addColorStop(1, gray(105, 0));
+    roughness.fillStyle = scuff;
+    roughness.fillRect(-radius, -radius, radius * 2, radius * 2);
+    roughness.restore();
+  }
+}
+
+function tilePositions(value: number, margin: number) {
+  if (value < margin) return [value, value + SIZE];
+  if (value > SIZE - margin) return [value, value - SIZE];
+  return [value];
+}
+
+function strokeScratch(context: CanvasRenderingContext2D, length: number, curve: number,
+  width: number, grayValue: number, offset = 0) {
+  const fade = context.createLinearGradient(0, 0, length, 0);
+  fade.addColorStop(0, gray(grayValue, 0));
+  fade.addColorStop(0.23, gray(grayValue));
+  fade.addColorStop(0.71, gray(grayValue, 0.94));
+  fade.addColorStop(1, gray(grayValue, 0));
+  context.strokeStyle = fade;
+  context.lineWidth = width;
+  context.beginPath();
+  context.moveTo(0, offset);
+  context.quadraticCurveTo(length * 0.46, curve + offset, length, offset);
+  context.stroke();
+}
+
+function drawScratches(roughness: CanvasRenderingContext2D, bump: CanvasRenderingContext2D, random: () => number) {
+  for (let index = 0; index < 310; index++) {
+    let x = random() * SIZE;
+    let y = random() * SIZE;
+    if (random() < 0.46) {
+      const cluster = WEAR_CLUSTERS[Math.floor(random() * WEAR_CLUSTERS.length)];
+      const direction = random() * TAU;
+      const distance = Math.sqrt(random()) * cluster.radius;
+      x = cluster.x + Math.cos(direction) * distance;
+      y = cluster.y + Math.sin(direction) * distance * 0.72;
+    }
+    const angle = random() * TAU;
+    const length = random() < 0.19 ? 34 + random() * 43 : 6 + random() * 25;
+    const curve = random() < 0.42 ? 0 : (random() - 0.5) * length * 0.64;
+    const width = 0.4 + random() * 0.7;
+    const intensity = random();
+    const margin = length + 3;
+
+    for (const tileX of tilePositions(x, margin)) {
+      for (const tileY of tilePositions(y, margin)) {
+        for (const context of [roughness, bump]) {
+          context.save();
+          context.translate(tileX, tileY);
+          context.rotate(angle);
+        }
+        strokeScratch(roughness, length, curve, width, Math.round(165 + intensity * 60));
+        strokeScratch(bump, length, curve, width * 0.7, Math.round(136 + intensity * 28), width * 0.72);
+        strokeScratch(bump, length, curve, width, Math.round(108 - intensity * 35));
+        roughness.restore();
+        bump.restore();
+      }
+    }
+  }
+}
+
+function drawSpecks(roughness: CanvasRenderingContext2D, bump: CanvasRenderingContext2D, random: () => number) {
+  for (let index = 0; index < 96; index++) {
+    const x = 3 + random() * (SIZE - 6);
+    const y = 3 + random() * (SIZE - 6);
+    const size = 1 + random() * 1.5;
+    const angle = random() * TAU;
+    const fiber = random() < 0.26;
+    const opacity = 0.45 + random() * 0.35;
+    for (const context of [roughness, bump]) {
+      context.save();
+      context.translate(x, y);
+      context.rotate(angle);
+      const tone = context === roughness ? gray(218, opacity) : gray(166, opacity);
+      context.beginPath();
+      context.moveTo(-size * 0.5, 0);
+      if (fiber) {
+        context.quadraticCurveTo(0, -size * 0.38, size * 0.5, size * 0.18);
+        context.lineWidth = 0.45;
+        context.strokeStyle = tone;
+        context.stroke();
+      } else {
+        context.lineTo(-size * 0.17, -size * 0.42);
+        context.lineTo(size * 0.48, -size * 0.12);
+        context.lineTo(size * 0.18, size * 0.37);
+        context.closePath();
+        context.fillStyle = tone;
+        context.fill();
+      }
+      context.restore();
+    }
+  }
+
+  // A few shallow pits near the contact edges.
+  for (let index = 0; index < 14; index++) {
+    const x = 7 + random() * (SIZE - 14);
+    const y = (index % 2 ? 7 : SIZE - 40) + random() * 33;
+    const radius = 0.55 + random() * 0.65;
+    const pit = bump.createRadialGradient(x - 0.3, y, 0, x, y, radius + 0.7);
+    pit.addColorStop(0, gray(82, 0.8));
+    pit.addColorStop(0.58, gray(100, 0.76));
+    pit.addColorStop(0.78, gray(149, 0.55));
+    pit.addColorStop(1, gray(BUMP_BASE, 0));
+    bump.fillStyle = pit;
+    bump.fillRect(x - 2, y - 2, 4, 4);
+
+    roughness.fillStyle = gray(175, 0.64);
+    roughness.beginPath();
+    roughness.ellipse(x, y, radius, radius * 0.64, 0.3, 0, TAU);
+    roughness.fill();
+  }
+}
+
+function createSurface(background: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.fillStyle = gray(background);
+  context.fillRect(0, 0, SIZE, SIZE);
+  context.lineCap = 'round';
+  return context;
+}
+
+function createTexture(canvas: HTMLCanvasElement) {
+  const texture = new CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.colorSpace = NoColorSpace;
+  texture.repeat.set(1, 1);
+  texture.anisotropy = ANISOTROPY;
+  return texture;
+}
+
+function createMaps(): AbsImperfectionMaps {
+  const roughness = createSurface(POLISHED_GRAY);
+  const bump = createSurface(BUMP_BASE);
+  if (!roughness || !bump) return EMPTY_MAPS;
   let seed = 0x3f96a2bd;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 0x100000000;
   };
 
-  context.lineCap = 'round';
-  for (let index = 0; index < scratchCount + mediumScratchCount + edgeMarkCount; index++) {
-    const medium = index >= scratchCount;
-    const edgeMark = index >= scratchCount + mediumScratchCount;
-    const x = random() * SIZE;
-    const y = edgeMark ? (index % 2 ? 1 : SIZE - 31) + random() * 30 : random() * SIZE;
-    const angle = edgeMark ? (random() - 0.5) * 0.27 : random() * TAU;
-    const length = medium ? 48 + random() * 82 : 9 + random() * 31;
-    const curve = (random() - 0.5) * length * (medium ? 0.64 : 0.26);
-    const intensity = random();
-    const value = bump ? Math.round((medium ? 47 : 64) + intensity * 35)
-      : Math.round(scratchGrayMin + intensity * (scratchGrayMax - scratchGrayMin));
-    const margin = length + 4;
-    const xs = x < margin ? [x, x + SIZE] : x > SIZE - margin ? [x, x - SIZE] : [x];
-    const ys = y < margin ? [y, y + SIZE] : y > SIZE - margin ? [y, y - SIZE] : [y];
-
-    context.lineWidth = edgeMark ? 3.5 + random() * 3 : 1.15 + random() * (medium ? 2.35 : 1.5);
-
-    for (const tileX of xs) {
-      for (const tileY of ys) {
-        context.save();
-        context.translate(tileX, tileY);
-        context.rotate(angle);
-        const segment = context.createLinearGradient(0, 0, length, 0);
-        segment.addColorStop(0, gray(value, 0));
-        segment.addColorStop(0.36, gray(value, edgeMark ? 0.55 : 1));
-        segment.addColorStop(0.68, gray(value, edgeMark ? 0.4 : 0.92));
-        segment.addColorStop(1, gray(value, 0));
-        context.strokeStyle = segment;
-        context.beginPath();
-        context.moveTo(0, 0);
-        context.quadraticCurveTo(length * 0.5, curve, length, 0);
-        context.stroke();
-        context.restore();
-      }
-    }
-  }
-}
-
-function createMap(bump: boolean) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
-  const context = canvas.getContext('2d');
-  if (!context) return null;
-
-  context.fillStyle = gray(bump ? 128 : ABS_IMPERFECTION_CONFIG.polishedGray);
-  context.fillRect(0, 0, SIZE, SIZE);
-  if (!bump) drawFingerprints(context);
-  drawWear(context, bump);
-
-  const texture = new CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.colorSpace = NoColorSpace;
-  texture.anisotropy = ABS_IMPERFECTION_CONFIG.anisotropy;
-  return texture;
+  drawOil(roughness);
+  drawScuffs(roughness);
+  drawScratches(roughness, bump, random);
+  drawSpecks(roughness, bump, random);
+  return { roughnessMap: createTexture(roughness.canvas), bumpMap: createTexture(bump.canvas) };
 }
 
 export function getAbsImperfectionMaps(): AbsImperfectionMaps {
   if (typeof document === 'undefined') return EMPTY_MAPS;
-  return maps ??= { roughnessMap: createMap(false), bumpMap: createMap(true) };
+  return maps ??= createMaps();
 }

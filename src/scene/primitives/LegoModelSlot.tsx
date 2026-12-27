@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import { resolveModelUrl } from '../models/loadModel';
 import { MINIFIG_MODEL_PATH } from '../models/registry';
 import type { LegoModelAssetProps } from './LegoModelAsset';
+import { MINIFIG_ABS_BUMP_SCALE } from './legoMetrics';
 
 const LegoModelAsset = lazy(() => import('./LegoModelAsset'));
 
-interface LegoModelSlotProps extends Omit<LegoModelAssetProps, 'url' | 'absImperfections'> {
+interface LegoModelSlotProps extends Omit<LegoModelAssetProps, 'url' | 'absBumpScale'> {
   modelPath?: string;
   fallback: ReactNode;
   scale?: number | [number, number, number];
@@ -68,7 +69,11 @@ export function LegoModelSlot({ modelPath, fallback, scale, position, ...props }
   let content = fallback;
   if (url && modelPath === MINIFIG_MODEL_PATH) {
     // The Canvas waits for this asset to mount before compiling the scene.
-    content = <ModelErrorBoundary fallback={fallback}><LegoModelAsset url={url} absImperfections {...props} /></ModelErrorBoundary>;
+    content = (
+      <ModelErrorBoundary fallback={fallback}>
+        <LegoModelAsset url={url} absBumpScale={MINIFIG_ABS_BUMP_SCALE} {...props} />
+      </ModelErrorBoundary>
+    );
   } else if (url) {
     content = <CheckedModel key={url} url={url} fallback={fallback} {...props} />;
   }

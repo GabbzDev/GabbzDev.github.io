@@ -1,7 +1,7 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useRef } from 'react';
-import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import { useMemo, useRef } from 'react';
+import { MathUtils, PerspectiveCamera, Spherical, Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { PROJECTS } from '../data/projects';
 import { usePortfolioStore } from '../store/usePortfolioStore';
@@ -10,6 +10,13 @@ import {
   getExplodeOffset, getExtraction, getModuleLayout, HUB_BASE_Y, HUB_EXPLODED_FRAME, HUB_OVERVIEW_FRAME,
 } from './modules/moduleLayout';
 import { FAREWELL_FRAME } from './sections/TimelineScene';
+
+export const CAMERA_SWAY_YAW = 0.065;
+export const CAMERA_SWAY_PITCH = 0.014;
+export const CAMERA_SWAY_SPEED = 0.52;
+
+const CAMERA_SWAY_PITCH_SPEED = 0.37;
+const CAMERA_SWAY_IDLE_DELAY = 800;
 
 const KEYFRAMES: Record<PortfolioStep, { position: Vector3; target: Vector3; radius: number }> = {
   1: { position: new Vector3(5.35, 5.15, 9.1), target: new Vector3(0, 2.05, 0), radius: 4.75 },
@@ -77,6 +84,16 @@ function setCameraFrame(
 export function CameraRig() {
   const controls = useRef<OrbitControlsImpl>(null);
   const canvas = useThree((state) => state.gl.domElement);
+  const renderCamera = useThree((state) => state.camera);
+  const orbitCamera = useMemo(() => renderCamera.clone(), [renderCamera]);
+  const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
+  const sway = useRef({
+    dragging: false,
+    resumeAt: 0,
+    weight: 0,
+    offset: new Vector3(),
+    spherical: new Spherical(),
+  }).current;
   const motion = useRef({
     position: KEYFRAMES[1].position.clone(),
     target: KEYFRAMES[1].target.clone(),
@@ -123,36 +140,63 @@ export function CameraRig() {
     const reset = motion.resetTick !== state.cameraResetTick;
     if (changedStep || reset || (orbit.enabled && !state.isOrbitEnabled)) {
       // Drain residual drag momentum without displacing the current view.
-      savedPosition.copy(camera.position);
+      savedPosition.copy(orbitCamera.position);
       orbit.enableDamping = false;
       orbit.update();
       orbit.enableDamping = true;
-      camera.position.copy(savedPosition);
+      orbitCamera.position.copy(savedPosition);
+    }
+    if (!state.isOrbitEnabled && sway.dragging) {
+      sway.dragging = false;
+      sway.resumeAt = performance.now() + CAMERA_SWAY_IDLE_DELAY;
     }
     motion.step = activeStep;
     motion.resetTick = state.cameraResetTick;
     orbit.enabled = state.isOrbitEnabled;
 
     if (changedStep) {
-      camera.position.copy(position);
+      orbitCamera.position.copy(position);
       lookAt.copy(target);
-      camera.lookAt(lookAt);
+      orbitCamera.lookAt(lookAt);
     } else if (orbit.enabled) {
-      camera.position.sub(lookAt).multiplyScalar(position.distanceTo(target) / previousDistance);
+      orbitCamera.position.sub(lookAt).multiplyScalar(position.distanceTo(target) / previousDistance);
       lookAt.add(target).sub(previousTarget);
-      camera.position.add(lookAt);
+      orbitCamera.position.add(lookAt);
     } else {
-      dampVector(camera.position, position, 8, delta);
+      dampVector(orbitCamera.position, position, 8, delta);
       dampVector(lookAt, target, 8, delta);
-      camera.lookAt(lookAt);
+      orbitCamera.lookAt(lookAt);
     }
     orbit.target.copy(lookAt);
   }, -2);
 
+  // Drei updates the orbit camera at priority -1. Only the rendered camera gets the sway.
+  useFrame(({ camera, clock }, delta) => {
+    camera.position.copy(orbitCamera.position);
+    camera.quaternion.copy(orbitCamera.quaternion);
+    const idle = !sway.dragging && performance.now() >= sway.resumeAt;
+    sway.weight = reducedMotion.matches ? 0 : MathUtils.damp(sway.weight, Number(idle), 6, Math.min(delta, 0.05));
+    if (sway.weight < 0.0001) return;
+
+    const time = clock.elapsedTime;
+    const { spherical, offset } = sway;
+    spherical.setFromVector3(offset.copy(orbitCamera.position).sub(motion.lookAt));
+    spherical.theta += Math.sin(time * CAMERA_SWAY_SPEED) * CAMERA_SWAY_YAW * sway.weight;
+    spherical.phi -= Math.sin(time * CAMERA_SWAY_PITCH_SPEED) * CAMERA_SWAY_PITCH * sway.weight;
+    camera.position.setFromSpherical(spherical.makeSafe()).add(motion.lookAt);
+    camera.lookAt(motion.lookAt);
+  });
+
   return (
     <OrbitControls
       ref={controls}
+      camera={orbitCamera}
       domElement={canvas}
+      onStart={() => { sway.dragging = true; }}
+      onEnd={() => {
+        sway.dragging = false;
+        sway.resumeAt = performance.now() + CAMERA_SWAY_IDLE_DELAY;
+      }}
       enabled={false}
       enableDamping
       dampingFactor={0.06}
