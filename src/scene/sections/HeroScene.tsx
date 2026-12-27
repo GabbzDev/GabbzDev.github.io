@@ -23,8 +23,8 @@ const GRAPHITE = '#414957';
 const DESK_Y = BRICK_HEIGHT + PLATE_HEIGHT * 2;
 const SURFACE_Y = DESK_Y + PLATE_HEIGHT;
 const SEAT_Y = 1.31;
-const CHAIR_X = -1.8;
-const CHAIR_Z = 1.24;
+const CHAIR_X = -1.92;
+const CHAIR_Z = 1.42;
 const CHAIR_ANGLE = 2.68;
 
 const FLOATERS: { center: Vec3Tuple; color: string; width: number; depth: number; height: number }[] = [
@@ -290,8 +290,8 @@ export function HeroScene() {
       <AssemblyPart clock={assembly} at={[1.18, SURFACE_Y, -1.05]} spread={[1.22, 0.93, -0.75]} delay={0.41} drop={1.48}>
         <Monitor image={viewport} yaw={-0.19} />
       </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[-1.6, SURFACE_Y, 0.74]} spread={[-0.27, 0.75, 0.84]} delay={0.46} drop={1.01}>
-        <group rotation-y={-0.46}><Keyboard /></group>
+      <AssemblyPart clock={assembly} at={[-1.35, SURFACE_Y, 0.35]} spread={[-0.27, 0.75, 0.84]} delay={0.46} drop={1.01}>
+        <group rotation-y={-0.46} scale={1}><Keyboard /></group>
       </AssemblyPart>
       <AssemblyPart clock={assembly} at={[0.07, SURFACE_Y, 0.57]} spread={[0.6, 0.54, 0.74]} delay={0.52} drop={0.95}>
         <RoundedBox args={[0.33, 0.13, 0.48]} position-y={0.065} radius={0.058} castShadow>
@@ -302,7 +302,9 @@ export function HeroScene() {
         <Mug />
       </AssemblyPart>
       <AssemblyPart clock={assembly} at={[CHAIR_X, SEAT_Y, CHAIR_Z]} spread={[-1.12, 0.58, 1.39]} delay={0.62} drop={1.1}>
-        <ProceduralMinifig pose="sitting" rotation-y={CHAIR_ANGLE} />
+        <group rotation-y={CHAIR_ANGLE}>
+          <ProceduralMinifig pose="sitting" position={[0, -0.45, -0.06]} />
+        </group>
       </AssemblyPart>
       {FLOATERS.map((piece, index) => <FloatingBrick key={index} piece={piece} index={index} />)}
     </>
