@@ -4,7 +4,7 @@ import { AdditiveBlending, MathUtils } from 'three';
 import type { Group, Mesh, MeshStandardMaterial } from 'three';
 import type { Vec3Tuple } from '../../data/projects';
 import { ProceduralBrick } from '../primitives/ProceduralBrick';
-import { PLATE_HEIGHT, STUD_HEIGHT } from '../primitives/legoMetrics';
+import { ABS_FINISH, PLATE_HEIGHT, STUD_HEIGHT } from '../primitives/legoMetrics';
 import { useModuleMotion } from './ModuleShell';
 import type { ModuleProps } from './moduleLayout';
 import {
@@ -127,7 +127,7 @@ function VaultDoor({ position }: { position: Vec3Tuple }) {
           return (
             <mesh key={index} position={[Math.cos(angle) * 0.3, Math.sin(angle) * 0.3, 0]} castShadow>
               <sphereGeometry args={[0.045, 12, 10]} />
-              <meshPhysicalMaterial color="#f5c518" roughness={0.3} />
+              <meshPhysicalMaterial color="#f5c518" {...ABS_FINISH} />
             </mesh>
           );
         })}

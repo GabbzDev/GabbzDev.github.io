@@ -85,9 +85,9 @@ function ContactPlacard() {
 
   return (
     <group position={[-0.87, 0, 1.22]} rotation-y={0.22}>
-      <ProceduralBrick width={2} depth={1} height={0.16} flatTop color={GRAPHITE} />
+      <ProceduralBrick width={2} depth={1} height={0.16} flatTop color={GRAPHITE} imperfections={false} />
       <group position-y={0.71} rotation-x={-0.4}>
-        <Part size={[2.28, 1.275, 0.12]} color={GRAPHITE} />
+        <Part size={[2.28, 1.275, 0.12]} color={GRAPHITE} imperfections={false} />
         <mesh position-z={0.064}>
           <planeGeometry args={[2.1, 2.1 * 9 / 16]} />
           <meshBasicMaterial map={contact} toneMapped={false} />

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { LatheGeometry, Matrix4, MeshPhysicalMaterial, Vector2 } from 'three';
 import type { ColorRepresentation, InstancedMesh } from 'three';
 import {
-  ABS_FINISH, BRICK_HEIGHT, SEAM_GAP, STUD_HEIGHT, STUD_PITCH, STUD_RADIUS,
+  ABS_FINISH, BRICK_HEIGHT, CLEAN_ABS_FINISH, SEAM_GAP, STUD_HEIGHT, STUD_PITCH, STUD_RADIUS,
 } from './legoMetrics';
 
 export const studGeometry = new LatheGeometry([
@@ -24,6 +24,7 @@ type ProceduralBrickProps = ThreeElements['group'] & {
   color: ColorRepresentation;
   flatTop?: boolean;
   ghost?: boolean;
+  imperfections?: boolean;
   emissive?: ColorRepresentation;
   opacity?: number;
 };
@@ -31,10 +32,10 @@ type ProceduralBrickProps = ThreeElements['group'] & {
 /** The origin is on the bottom of the piece, at the center of its stud grid. */
 export function ProceduralBrick({
   width = 2, depth = 2, height = BRICK_HEIGHT, color, flatTop = false,
-  ghost = false, emissive = '#000', opacity = 1, ...groupProps
+  ghost = false, imperfections = true, emissive = '#000', opacity = 1, ...groupProps
 }: ProceduralBrickProps) {
   const studs = useRef<InstancedMesh>(null);
-  const material = useMemo(() => new MeshPhysicalMaterial(ABS_FINISH), []);
+  const material = useMemo(() => new MeshPhysicalMaterial(), []);
   const surfaceOpacity = opacity * (ghost ? 0.28 : 1);
   const opaque = surfaceOpacity >= 1;
   const bodyHeight = height - SEAM_GAP;
@@ -42,13 +43,19 @@ export function ProceduralBrick({
   useLayoutEffect(() => {
     material.color.set(color);
     material.emissive.set(emissive);
+    const hasEmission = material.emissive.r > 0 || material.emissive.g > 0 || material.emissive.b > 0;
+    const finish = imperfections && !hasEmission ? ABS_FINISH : CLEAN_ABS_FINISH;
+    if (material.roughnessMap !== finish.roughnessMap || material.bumpMap !== finish.bumpMap) {
+      material.needsUpdate = true;
+    }
+    material.setValues(finish);
     material.opacity = surfaceOpacity;
     material.depthWrite = opaque;
     if (material.transparent === opaque) {
       material.transparent = !opaque;
       material.needsUpdate = true;
     }
-  }, [color, emissive, material, opaque, surfaceOpacity]);
+  }, [color, emissive, imperfections, material, opaque, surfaceOpacity]);
 
   useEffect(() => () => material.dispose(), [material]);
 

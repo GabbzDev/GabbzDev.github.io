@@ -6,7 +6,7 @@ import type { LegoModelAssetProps } from './LegoModelAsset';
 
 const LegoModelAsset = lazy(() => import('./LegoModelAsset'));
 
-interface LegoModelSlotProps extends Omit<LegoModelAssetProps, 'url'> {
+interface LegoModelSlotProps extends Omit<LegoModelAssetProps, 'url' | 'absImperfections'> {
   modelPath?: string;
   fallback: ReactNode;
   scale?: number | [number, number, number];
@@ -68,7 +68,7 @@ export function LegoModelSlot({ modelPath, fallback, scale, position, ...props }
   let content = fallback;
   if (url && modelPath === MINIFIG_MODEL_PATH) {
     // The Canvas waits for this asset to mount before compiling the scene.
-    content = <ModelErrorBoundary fallback={fallback}><LegoModelAsset url={url} {...props} /></ModelErrorBoundary>;
+    content = <ModelErrorBoundary fallback={fallback}><LegoModelAsset url={url} absImperfections {...props} /></ModelErrorBoundary>;
   } else if (url) {
     content = <CheckedModel key={url} url={url} fallback={fallback} {...props} />;
   }

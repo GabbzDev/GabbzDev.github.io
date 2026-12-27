@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Quaternion, Vector3 } from 'three';
 import type { ColorRepresentation } from 'three';
 import type { Vec3Tuple } from '../../data/projects';
-import { ABS_FINISH } from '../primitives/legoMetrics';
+import { ABS_FINISH, CLEAN_ABS_FINISH } from '../primitives/legoMetrics';
 
 export const METAL_FINISH = {
   roughness: 0.26,
@@ -27,11 +27,12 @@ type PartProps = Omit<ThreeElements['mesh'], 'args'> & {
   color: ColorRepresentation;
   radius?: number;
   metal?: boolean;
+  imperfections?: boolean;
 };
 
 /** A rounded, ABS-finished box. Its origin is the geometric centre. */
 export function Part({
-  size, color, radius = 0.03, metal = false, children, ...meshProps
+  size, color, radius = 0.03, metal = false, imperfections = true, children, ...meshProps
 }: PartProps) {
   return (
     <RoundedBox
@@ -42,7 +43,7 @@ export function Part({
       receiveShadow
       {...meshProps}
     >
-      <meshPhysicalMaterial color={color} {...ABS_FINISH} {...(metal ? METAL_FINISH : null)} />
+      <meshPhysicalMaterial color={color} {...(metal ? METAL_FINISH : imperfections ? ABS_FINISH : CLEAN_ABS_FINISH)} />
       {children}
     </RoundedBox>
   );
@@ -64,7 +65,7 @@ export function Cylinder({
   return (
     <mesh castShadow receiveShadow {...meshProps}>
       <cylinderGeometry args={[radius, radiusBottom ?? radius, height, segments]} />
-      <meshPhysicalMaterial color={color} {...ABS_FINISH} {...(metal ? METAL_FINISH : null)} />
+      <meshPhysicalMaterial color={color} {...(metal ? METAL_FINISH : ABS_FINISH)} />
       {children}
     </mesh>
   );
@@ -96,7 +97,7 @@ export function Rod({
   return (
     <mesh position={position} quaternion={quaternion} castShadow>
       <cylinderGeometry args={[radius, radius, length, 8]} />
-      <meshPhysicalMaterial color={color} {...ABS_FINISH} {...(metal ? METAL_FINISH : null)} />
+      <meshPhysicalMaterial color={color} {...(metal ? METAL_FINISH : ABS_FINISH)} />
     </mesh>
   );
 }

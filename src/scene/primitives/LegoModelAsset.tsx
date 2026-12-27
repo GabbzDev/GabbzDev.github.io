@@ -1,26 +1,66 @@
 import { useAnimations, useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Box3, Group, LoopRepeat, MathUtils, Vector3 } from 'three';
+import { Box3, Group, LoopRepeat, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from 'three';
 import type { Material, Mesh, Object3D } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { configureModelLoader } from '../models/loadModel';
+import { ABS_IMPERFECTION_CONFIG, getAbsImperfectionMaps } from './absImperfections';
 
 export interface LegoModelAssetProps {
   url: string;
   isExploded?: boolean;
   animationName?: string;
+  absImperfections?: boolean;
 }
 
-function prepareModel(scene: Group) {
+const projectAbsMaps: Material['onBeforeCompile'] = (shader) => {
+  // Hair, hands and sleeves can lack TEXCOORD_0. Project only the ABS maps in local space.
+  shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
+    #include <uv_vertex>
+    vec2 absUv = (position.xy + position.z * vec2(0.41, 0.57)) * 0.072 + 0.5;
+    #ifdef USE_ROUGHNESSMAP
+      vRoughnessMapUv = absUv;
+    #endif
+    #ifdef USE_CLEARCOAT_ROUGHNESSMAP
+      vClearcoatRoughnessMapUv = absUv;
+    #endif
+    #ifdef USE_BUMPMAP
+      vBumpMapUv = absUv;
+    #endif
+  `);
+};
+
+function prepareModel(scene: Group, absImperfections: boolean) {
   const model = clone(scene);
-  const materials = new Map<Material, Material>();
+  const materials = new Set<Material>();
+  const clones = new Map<Material, Material>();
+  const projectedClones = new Map<Material, Material>();
   const parts: { part: Object3D; parent: Object3D }[] = [];
-  const cloneMaterial = (original: Material) => {
-    const existing = materials.get(original);
+  const cloneMaterial = (original: Material, projectMaps: boolean) => {
+    const cache = projectMaps ? projectedClones : clones;
+    const existing = cache.get(original);
     if (existing) return existing;
     const material = original.clone();
-    materials.set(original, material);
+    if (absImperfections && material instanceof MeshStandardMaterial
+      && material.emissive.r === 0 && material.emissive.g === 0 && material.emissive.b === 0) {
+      const { roughnessMap, bumpMap } = getAbsImperfectionMaps();
+      if (roughnessMap) {
+        material.roughnessMap = roughnessMap;
+        material.roughness = ABS_IMPERFECTION_CONFIG.baseRoughness;
+        if (material instanceof MeshPhysicalMaterial) {
+          material.clearcoatRoughnessMap = roughnessMap;
+          material.clearcoatRoughness = ABS_IMPERFECTION_CONFIG.clearcoatRoughness;
+        }
+      }
+      if (bumpMap) {
+        material.bumpMap = bumpMap;
+        material.bumpScale = ABS_IMPERFECTION_CONFIG.bumpScale * 0.85;
+      }
+      if (projectMaps && (roughnessMap || bumpMap)) material.onBeforeCompile = projectAbsMaps;
+    }
+    cache.set(original, material);
+    materials.add(material);
     return material;
   };
 
@@ -30,9 +70,10 @@ function prepareModel(scene: Group) {
     if (!mesh.isMesh) return;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    const projectMaps = absImperfections && !mesh.geometry.hasAttribute('uv');
     mesh.material = Array.isArray(mesh.material)
-      ? mesh.material.map(cloneMaterial)
-      : cloneMaterial(mesh.material);
+      ? mesh.material.map((material) => cloneMaterial(material, projectMaps))
+      : cloneMaterial(mesh.material, projectMaps);
   });
 
   if (parts.length === 0) return { model, materials, offsets: [] };
@@ -59,9 +100,9 @@ function prepareModel(scene: Group) {
   return { model, materials, offsets };
 }
 
-export default function LegoModelAsset({ url, isExploded, animationName }: LegoModelAssetProps) {
+export default function LegoModelAsset({ url, isExploded, animationName, absImperfections = false }: LegoModelAssetProps) {
   const { scene, animations } = useGLTF(url, false, false, configureModelLoader);
-  const { model, materials, offsets } = useMemo(() => prepareModel(scene), [scene]);
+  const { model, materials, offsets } = useMemo(() => prepareModel(scene, absImperfections), [scene, absImperfections]);
   const { actions, names } = useAnimations(animations, model);
   const clipName = animationName && names.includes(animationName) ? animationName : names[0];
   const separation = useRef(0);
