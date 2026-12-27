@@ -1,12 +1,54 @@
+import { useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
+import type { ComponentType } from 'react';
+import type { Group } from 'three';
 import type { ThreeElements } from '@react-three/fiber';
+import { PROJECTS } from '../../data/projects';
+import { AutoCutModule } from '../modules/AutoCutModule';
+import { ExpansionSlotModule } from '../modules/ExpansionSlotModule';
+import { ModuleShell } from '../modules/ModuleShell';
+import { PortablePenguinModule } from '../modules/PortablePenguinModule';
+import { RoundBaseplate } from '../modules/RoundBaseplate';
+import { SmpCombatModule } from '../modules/SmpCombatModule';
+import { HUB_BASE_Y } from '../modules/moduleLayout';
+import type { ModuleProps } from '../modules/moduleLayout';
 import { ProceduralBrick } from '../primitives/ProceduralBrick';
-import { PLATE_HEIGHT } from '../primitives/legoMetrics';
+import { snapOffset, useAssemblyTime } from './assemblyMotion';
+
+const MODULE_BUILDERS: Record<string, ComponentType<ModuleProps>> = {
+  'portable-penguin': PortablePenguinModule,
+  'auto-cut-pipeline': AutoCutModule,
+  'smp-combat-system': SmpCombatModule,
+  'expansion-slot': ExpansionSlotModule,
+};
+
+/** Data-driven fallback so a new entry in `projects.ts` still shows up as a placeholder block. */
+function GenericModule({ project }: ModuleProps) {
+  return <ProceduralBrick width={2} depth={2} color={project.color} ghost={project.status === 'coming-soon'} />;
+}
 
 export function ProjectHubScene(props: ThreeElements['group']) {
+  const clock = useAssemblyTime(3);
+  const baseplate = useRef<Group>(null);
+
+  useFrame(() => {
+    // The baseplate rises into place first; modules then drop onto its studs in cascade.
+    if (baseplate.current) baseplate.current.position.y = snapOffset(clock.current, 0, -2.2, 0.6, 0);
+  });
+
   return (
-    <group {...props}>
-      <ProceduralBrick width={6} depth={4} height={PLATE_HEIGHT} color="#d1d5db" />
-      <ProceduralBrick position={[0, PLATE_HEIGHT, 0]} color="#94a3b8" ghost />
+    <group {...props} position-y={HUB_BASE_Y}>
+      <group ref={baseplate} position-y={-2.2}>
+        <RoundBaseplate outerRadius={4.1} upperRadius={3.55} studRadius={3.3} />
+      </group>
+      {PROJECTS.map((project, order) => {
+        const Module = MODULE_BUILDERS[project.id] ?? GenericModule;
+        return (
+          <ModuleShell key={project.id} project={project} order={order} clock={clock}>
+            <Module project={project} />
+          </ModuleShell>
+        );
+      })}
     </group>
   );
 }

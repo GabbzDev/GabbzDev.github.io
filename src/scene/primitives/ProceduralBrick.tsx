@@ -7,7 +7,7 @@ import {
   ABS_FINISH, BRICK_HEIGHT, SEAM_GAP, STUD_HEIGHT, STUD_PITCH, STUD_RADIUS,
 } from './legoMetrics';
 
-const studGeometry = new LatheGeometry([
+export const studGeometry = new LatheGeometry([
   new Vector2(0, 0),
   new Vector2(STUD_RADIUS, 0),
   new Vector2(STUD_RADIUS, STUD_HEIGHT - 0.028),
