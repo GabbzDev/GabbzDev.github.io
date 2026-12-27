@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { PROJECTS } from '../data/projects';
@@ -10,13 +10,12 @@ import {
   getExplodeOffset, getExtraction, getModuleLayout, HUB_BASE_Y, HUB_EXPLODED_FRAME, HUB_OVERVIEW_FRAME,
 } from './modules/moduleLayout';
 import { FAREWELL_FRAME } from './sections/TimelineScene';
-import { getStageExitBlend } from './stageScroll';
 
-const KEYFRAMES: Record<PortfolioStep, { position: Vector3; target: Vector3 }> = {
-  1: { position: new Vector3(5.35, 5.15, 9.1), target: new Vector3(0, 1.77, 0) },
-  2: { position: new Vector3(3.2, 5.35, 10.8), target: new Vector3(0, 2.46, 0) },
-  3: { position: new Vector3(2.7, 5.5, 9.2), target: new Vector3(...HUB_OVERVIEW_FRAME.center) },
-  4: { position: new Vector3(3.3, 5.6, 8.8), target: new Vector3(...FAREWELL_FRAME.center) },
+const KEYFRAMES: Record<PortfolioStep, { position: Vector3; target: Vector3; radius: number }> = {
+  1: { position: new Vector3(5.35, 5.15, 9.1), target: new Vector3(0, 2.05, 0), radius: 4.75 },
+  2: { position: new Vector3(3.2, 5.35, 10.8), target: new Vector3(0, 2.8, 0), radius: 5.65 },
+  3: { position: new Vector3(2.7, 5.5, 9.2), target: new Vector3(...HUB_OVERVIEW_FRAME.center), radius: HUB_OVERVIEW_FRAME.radius },
+  4: { position: new Vector3(3.3, 5.6, 8.8), target: new Vector3(...FAREWELL_FRAME.center), radius: FAREWELL_FRAME.radius },
 };
 const PROJECTS_BY_ID = new Map(PROJECTS.map((project) => [project.id, project]));
 
@@ -31,21 +30,23 @@ function dampVector(value: Vector3, goal: Vector3, speed: number, delta: number)
 }
 
 function setCameraFrame(
-  step: PortfolioStep, state: PortfolioState, aspect: number, halfFov: number,
+  state: PortfolioState, aspect: number, halfFov: number,
   position: Vector3, target: Vector3, offset: Vector3,
 ) {
+  const { activeStep: step, isExploded: exploded } = state;
   const keyframe = KEYFRAMES[step];
-  const exploded = state.activeStep === step && state.isExploded;
-  const project = step === 3 && state.activeStep === 3 && state.selectedProjectId
+  const project = step === 3 && state.selectedProjectId
     ? PROJECTS_BY_ID.get(state.selectedProjectId)
     : undefined;
   position.copy(keyframe.position).sub(keyframe.target);
   target.copy(keyframe.target);
+  let radius = keyframe.radius;
 
-  if (step >= 3) {
-    const frame = step === 4 ? FAREWELL_FRAME : exploded ? HUB_EXPLODED_FRAME : HUB_OVERVIEW_FRAME;
-    let radius = frame.radius;
-    target.set(...frame.center);
+  if (step === 3) {
+    if (exploded) {
+      target.set(...HUB_EXPLODED_FRAME.center);
+      radius = HUB_EXPLODED_FRAME.radius;
+    }
     if (project) {
       const layout = getModuleLayout(project.id);
       target.set(...project.gridSlot).add(offset.set(...layout.frameCenter));
@@ -54,19 +55,17 @@ function setCameraFrame(
       target.y += HUB_BASE_Y;
       position.set(...project.focusOffset);
       position.y = Math.max(1.35, position.y);
-      radius = layout.frameRadius;
+      radius = layout.frameRadius + (exploded ? 0.3 : 0);
     }
-    // The bounding sphere must fit the narrower of the horizontal and vertical views,
-    // including after the user rotates away from the default view.
-    const limitingAngle = Math.atan(Math.tan(halfFov) * Math.min(1, aspect));
-    position.setLength((radius * 1.06) / Math.sin(limitingAngle));
-  } else {
-    if (exploded) {
-      target.y += step === 2 ? 0.65 : 0.1;
-      position.multiplyScalar(step === 2 ? 1.16 : 1.26);
-    }
-    position.multiplyScalar(Math.max(1, 1.08 / Math.max(aspect, 0.2)));
+  } else if (exploded && step < 3) {
+    target.y += step === 2 ? 0.95 : 0.45;
+    radius += step === 2 ? 0.95 : 0.55;
   }
+
+  // Fit the bounding sphere on both axes, with room for cards and touch viewports.
+  const padding = window.innerWidth < 1024 ? 1.18 : 1.10;
+  const limitingAngle = Math.atan(Math.tan(halfFov) * Math.min(1, aspect));
+  position.setLength((radius * padding) / Math.sin(limitingAngle));
   position.add(target);
 }
 
@@ -79,18 +78,12 @@ export function CameraRig() {
     lookAt: KEYFRAMES[1].target.clone(),
     goalPosition: new Vector3(),
     goalTarget: new Vector3(),
-    nextPosition: new Vector3(),
-    nextTarget: new Vector3(),
     offset: new Vector3(),
     previousTarget: new Vector3(),
     savedPosition: new Vector3(),
     resetTick: 0,
+    step: null as PortfolioStep | null,
   }).current;
-
-  // Preserve native vertical touch scrolling even when orbit rotation is enabled.
-  useEffect(() => {
-    canvas.style.touchAction = 'pan-y';
-  }, [canvas]);
 
   useFrame(({ camera, size }, elapsed) => {
     const orbit = controls.current;
@@ -100,26 +93,26 @@ export function CameraRig() {
     const { activeStep } = state;
     const aspect = Math.max(0.05, size.width / Math.max(size.height, 1));
     const halfFov = MathUtils.degToRad(camera instanceof PerspectiveCamera ? camera.getEffectiveFOV() : 40) / 2;
-    const blend = getStageExitBlend(state);
     const {
-      position, target, goalPosition, goalTarget, nextPosition, nextTarget, offset,
+      position, target, goalPosition, goalTarget, offset,
       lookAt, previousTarget, savedPosition,
     } = motion;
-    setCameraFrame(activeStep, state, aspect, halfFov, goalPosition, goalTarget, offset);
-    if (activeStep < 4 && blend > 0) {
-      const nextStep = (activeStep + 1) as PortfolioStep;
-      setCameraFrame(nextStep, state, aspect, halfFov, nextPosition, nextTarget, offset);
-      goalPosition.lerp(nextPosition, blend);
-      goalTarget.lerp(nextTarget, blend);
-    }
+    setCameraFrame(state, aspect, halfFov, goalPosition, goalTarget, offset);
 
+    const changedStep = motion.step !== activeStep;
     previousTarget.copy(target);
     const previousDistance = position.distanceTo(target);
-    dampVector(position, goalPosition, 5, delta);
-    dampVector(target, goalTarget, 5, delta);
+    if (changedStep) {
+      // The camera and the exclusive scene switch on the same frame.
+      position.copy(goalPosition);
+      target.copy(goalTarget);
+    } else {
+      dampVector(position, goalPosition, 5, delta);
+      dampVector(target, goalTarget, 5, delta);
+    }
 
     const reset = motion.resetTick !== state.cameraResetTick;
-    if (reset || (orbit.enabled && !state.isOrbitEnabled)) {
+    if (changedStep || reset || (orbit.enabled && !state.isOrbitEnabled)) {
       // Drain residual drag momentum without displacing the current view.
       savedPosition.copy(camera.position);
       orbit.enableDamping = false;
@@ -127,10 +120,15 @@ export function CameraRig() {
       orbit.enableDamping = true;
       camera.position.copy(savedPosition);
     }
+    motion.step = activeStep;
     motion.resetTick = state.cameraResetTick;
     orbit.enabled = state.isOrbitEnabled;
 
-    if (orbit.enabled) {
+    if (changedStep) {
+      camera.position.copy(position);
+      lookAt.copy(target);
+      camera.lookAt(lookAt);
+    } else if (orbit.enabled) {
       camera.position.sub(lookAt).multiplyScalar(position.distanceTo(target) / previousDistance);
       lookAt.add(target).sub(previousTarget);
       camera.position.add(lookAt);
@@ -152,7 +150,7 @@ export function CameraRig() {
       enableZoom={false}
       enablePan={false}
       minPolarAngle={0.25}
-      maxPolarAngle={Math.PI / 2 - 0.08}
+      maxPolarAngle={Math.PI - 0.25}
     />
   );
 }

@@ -12,7 +12,7 @@ export function Step01Hero({ navigate }: { navigate: Navigate }) {
   const { hero } = PROFILE;
 
   return (
-    <section id="inicio" data-step="1" aria-labelledby="hero-title" className="min-h-[135vh] pt-[var(--header-height)]">
+    <section id="inicio" data-step="1" aria-labelledby="hero-title" className="pt-[var(--header-height)]">
       <div className="chapter-shell pt-8 pb-16 text-center sm:pt-11 lg:pt-10">
         <StepBadge step={1} label="ENGENHARIA DE SOFTWARE" />
         <h1 id="hero-title" className="chapter-title mx-auto mt-4 max-w-5xl text-[clamp(2rem,5.6vw,4.7rem)]">

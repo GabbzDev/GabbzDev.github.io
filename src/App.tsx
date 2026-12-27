@@ -15,7 +15,7 @@ export default function App() {
   return (
     <>
       <div className="studio-stage pointer-events-none fixed inset-0 z-0">
-        <div ref={stageRef} className="stage-art pointer-events-auto absolute left-1/2 top-0">
+        <div ref={stageRef} className="stage-art pointer-events-auto absolute top-0 left-0">
           <StageCanvas />
         </div>
       </div>

@@ -1,6 +1,6 @@
-import { Component, Suspense, useRef } from 'react';
+import { Component, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ContactShadows, Environment } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { usePortfolioStore } from '../store/usePortfolioStore';
@@ -10,9 +10,7 @@ import { HeroScene } from './sections/HeroScene';
 import { ProjectHubScene } from './sections/ProjectHubScene';
 import { StackTowerScene } from './sections/StackTowerScene';
 import { TimelineScene } from './sections/TimelineScene';
-import { getStageExitBlend } from './stageScroll';
-
-class EnvironmentBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -20,7 +18,11 @@ class EnvironmentBoundary extends Component<{ children: ReactNode }, { failed: b
   }
 
   render() {
-    return this.state.failed ? null : this.props.children;
+    return this.state.failed ? (
+      <p role="status" className="grid h-full place-items-center text-center text-sm text-ink-secondary">
+        Visualização 3D indisponível neste navegador.
+      </p>
+    ) : this.props.children;
   }
 }
 
@@ -28,28 +30,35 @@ function StageSection({ step, children }: { step: PortfolioStep; children: React
   const group = useRef<THREE.Group>(null);
   const initiallyActive = useRef(usePortfolioStore.getState().activeStep === step).current;
 
-  useFrame((_, delta) => {
-    if (!group.current) return;
-    const state = usePortfolioStore.getState();
-    const active = state.activeStep === step;
-    const exit = active ? getStageExitBlend(state) : 0;
-    const scale = THREE.MathUtils.damp(group.current.scale.x, active ? 1 - exit * 0.24 : 0, active ? 7 : 15, delta);
-    const height = active ? -exit * 0.55 : step < state.activeStep ? -0.55 : 0.48;
-    group.current.scale.setScalar(scale);
-    group.current.position.y = THREE.MathUtils.damp(group.current.position.y, height, 8, delta);
-    group.current.visible = scale > 0.025;
+  useFrame(() => {
+    if (group.current) group.current.visible = usePortfolioStore.getState().activeStep === step;
   }, -1.75);
 
   return (
-    <group ref={group} visible={initiallyActive} scale={initiallyActive ? 1 : 0} position-y={initiallyActive ? 0 : 0.48}>
+    <group ref={group} visible={initiallyActive}>
       {children}
     </group>
   );
 }
 
-export function StageCanvas() {
+function FirstFrame({ onReady }: { onReady: () => void }) {
+  const frame = useRef<number>();
+  useFrame(() => {
+    if (frame.current === undefined) frame.current = requestAnimationFrame(onReady);
+  });
+  useEffect(() => () => {
+    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+    frame.current = undefined;
+  }, []);
+  return null;
+}
+
+function StageContent() {
+  const [ready, setReady] = useState(false);
+  const orbit = usePortfolioStore((state) => state.isOrbitEnabled);
+
   return (
-    <div className="h-full w-full">
+    <div className="relative h-full w-full" data-orbit={orbit}>
       <Canvas
         shadows
         dpr={[1, 2]}
@@ -61,12 +70,10 @@ export function StageCanvas() {
           toneMappingExposure: 1.05,
         }}
       >
-        <color attach="background" args={['#ffffff']} />
-        <EnvironmentBoundary>
-          <Suspense fallback={null}>
-            <Environment preset="studio" environmentIntensity={0.65} />
-          </Suspense>
-        </EnvironmentBoundary>
+        <Environment resolution={128} environmentIntensity={0.65}>
+          <Lightformer position={[-4, 6, 5]} target={[0, 0, 0]} scale={6} intensity={2} />
+          <Lightformer position={[4, 4, -4]} target={[0, 0, 0]} scale={5} intensity={1} />
+        </Environment>
 
         <hemisphereLight args={['#ffffff', '#dde3ee', 1.2]} />
         <directionalLight
@@ -90,7 +97,16 @@ export function StageCanvas() {
         <StageSection step={4}><TimelineScene /></StageSection>
 
         <ContactShadows position={[0, -0.01, 0]} opacity={0.34} scale={18} blur={2.2} far={6} />
+        <FirstFrame onReady={() => setReady(true)} />
       </Canvas>
+      <div className="stage-loader" data-ready={ready} role={ready ? undefined : 'status'} aria-hidden={ready}>
+        {!ready && <span className="sr-only">Carregando visualização 3D…</span>}
+        <span className="stage-loader-bricks" aria-hidden="true"><i /><i /><i /></span>
+      </div>
     </div>
   );
+}
+
+export function StageCanvas() {
+  return <StageBoundary><StageContent /></StageBoundary>;
 }

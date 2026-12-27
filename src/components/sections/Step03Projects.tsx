@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { ArrowDown, ArrowUpRight, Code2, Github } from 'lucide-react';
 import { PROFILE } from '../../data/profile';
 import { PROJECTS } from '../../data/projects';
@@ -23,25 +22,19 @@ export function Step03Projects() {
   const hoveredId = usePortfolioStore((state) => state.hoveredProjectId);
   const selectProject = usePortfolioStore((state) => state.selectProject);
   const setHoveredProject = usePortfolioStore((state) => state.setHoveredProject);
-  const lastSelected = useRef(published[0]?.id ?? null);
+  const lastSelected = usePortfolioStore((state) => state.lastSelectedProjectId) ?? published[0]?.id ?? null;
   const project = PROJECTS.find(({ id }) => id === selectedId);
   const position = project ? published.indexOf(project) : -1;
   const counter = position >= 0
     ? ordinal(position + 1) + ' / ' + ordinal(published.length)
     : project?.code ?? 'VISÃO COMPLETA';
 
-  const choose = (id: string | null) => {
-    if (id) lastSelected.current = id;
-    else if (project) lastSelected.current = project.id;
-    selectProject(id);
-  };
-
   const clearHover = (id: string) => {
     if (usePortfolioStore.getState().hoveredProjectId === id) setHoveredProject(null);
   };
 
   return (
-    <section id="projetos" data-step="3" aria-labelledby="projects-title" className="min-h-[135vh] py-16 lg:py-24">
+    <section id="projetos" data-step="3" aria-labelledby="projects-title" className="py-12 lg:py-16">
       <div className="chapter-shell">
         <header className="text-center">
           <StepBadge step={3} label="CONSTRUÇÃO MODULAR" />
@@ -54,13 +47,17 @@ export function Step03Projects() {
           </div>
         </header>
 
-        <div className="mt-5 grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)_300px] lg:items-center xl:gap-x-8">
-          <div className="order-first flex min-w-0 flex-col items-center lg:col-start-2 lg:row-start-1">
+        <div className="stage-card-grid mt-5 grid gap-5 lg:items-center xl:gap-x-8">
+          <div className="flex min-w-0 flex-col items-center lg:col-start-2 lg:row-start-1">
             <InteractivePill />
             <div data-stage-window className="stage-window w-full" />
+            <div className="flex flex-wrap justify-center gap-2 lg:hidden">
+              <StageControlButton control="explode" label="Explodir Construção" />
+              <StageControlButton control="orbit" />
+            </div>
           </div>
 
-          <article className="studio-card order-last lg:col-start-1 lg:row-start-1" aria-labelledby="specs-title">
+          <article className="studio-card lg:col-start-1 lg:row-start-1" aria-labelledby="specs-title">
             <h3 id="specs-title" className="card-title">ESPECIFICAÇÕES DO BLOCO</h3>
             <p className="mt-3 text-sm font-semibold">{project?.role ?? 'Base modular com três projetos'}</p>
             <ul className="mt-3 grid gap-2.5 text-sm leading-relaxed text-ink-secondary">
@@ -95,7 +92,7 @@ export function Step03Projects() {
                     type="button"
                     aria-pressed={selectedId === module.id}
                     className={'group flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left text-sm leading-snug hover:bg-slate-50 aria-pressed:border-[#F0D275] aria-pressed:bg-[#FFF7D6] ' + (hoveredId === module.id ? 'bg-slate-50' : '')}
-                    onClick={() => choose(selectedId === module.id ? null : module.id)}
+                    onClick={() => selectProject(selectedId === module.id ? null : module.id)}
                     onPointerEnter={(event) => {
                       if (event.pointerType !== 'touch') setHoveredProject(module.id);
                     }}
@@ -116,7 +113,7 @@ export function Step03Projects() {
           </aside>
 
           <div className="grid gap-5 lg:col-span-3 lg:row-start-2 lg:grid-cols-[1fr_minmax(0,620px)_1fr] lg:items-center">
-            <div className="col-start-1 row-start-1 flex items-start justify-center gap-2 lg:justify-self-end">
+            <div className="col-start-1 row-start-1 hidden items-start justify-center gap-2 lg:flex lg:justify-self-end">
               <StageControlButton control="explode" label="Explodir Construção" />
               <StageControlButton control="orbit" />
             </div>
@@ -141,14 +138,14 @@ export function Step03Projects() {
                     Em Desenvolvimento
                   </span>
                 ) : (
-                  <LegoButton onClick={() => choose(lastSelected.current)}>
+                  <LegoButton onClick={() => selectProject(lastSelected)}>
                     <ArrowDown size={15} className="-rotate-90" aria-hidden="true" /> Focar Bloco
                   </LegoButton>
                 ))}
               </div>
             </article>
-            <div className="col-start-2 row-start-1 justify-self-start lg:col-start-3">
-              <StageControlButton control="overview" onToggleView={() => choose(project ? null : lastSelected.current)} />
+            <div className="col-span-2 row-start-1 justify-self-center lg:col-span-1 lg:col-start-3 lg:justify-self-start">
+              <StageControlButton control="overview" onToggleView={() => selectProject(project ? null : lastSelected)} />
             </div>
           </div>
         </div>

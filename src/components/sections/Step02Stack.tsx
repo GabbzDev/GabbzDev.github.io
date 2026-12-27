@@ -28,14 +28,14 @@ export function Step02Stack() {
   }, []);
 
   return (
-    <section ref={sectionRef} id="sobre" data-step="2" aria-labelledby="stack-title" className="min-h-[135vh] py-16 lg:py-24">
+    <section ref={sectionRef} id="sobre" data-step="2" aria-labelledby="stack-title" className="py-12 lg:py-16">
       <div className="chapter-shell">
         <header className="text-center">
           <StepBadge step={2} label="SOBRE & STACK" />
           <h2 id="stack-title" className="chapter-title mt-4">MEUS BLOCOS DE CONSTRUÇÃO</h2>
         </header>
 
-        <div className="relative mt-5 grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)_300px] lg:items-center xl:gap-8">
+        <div className="stage-card-grid relative mt-5 grid gap-5 lg:items-center xl:gap-8">
           <div id="stack" className="row-start-1 flex min-w-0 flex-col items-center lg:col-start-2">
             <InteractivePill />
             <div data-stage-window className="stage-window w-full" />

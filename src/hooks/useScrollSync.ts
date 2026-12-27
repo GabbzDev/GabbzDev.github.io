@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent, RefObject } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { usePortfolioStore } from '../store/usePortfolioStore';
-import type { PortfolioStep } from '../store/usePortfolioStore';
+import { PORTFOLIO_STEPS, usePortfolioStore } from '../store/usePortfolioStore';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -27,13 +26,16 @@ export function useScrollSync(
   const lenisRef = useRef<Lenis | null>(null);
   const [activeAnchor, setActiveAnchor] = useState<SectionAnchor>('inicio');
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const main = mainRef.current;
     const stage = stageRef.current;
     if (!main || !stage) return;
 
-    const sections = Array.from(main.querySelectorAll<HTMLElement>('[data-step]'));
-    const windows = Array.from(main.querySelectorAll<HTMLElement>('[data-stage-window]'));
+    const windows = PORTFOLIO_STEPS.flatMap((step) => {
+      const element = main.querySelector<HTMLElement>(`[data-step="${step}"] [data-stage-window]`);
+      return element ? [element] : [];
+    });
+    if (windows.length !== PORTFOLIO_STEPS.length) return;
     const anchors = NAVIGATION.flatMap(({ id }) => {
       const element = document.getElementById(id);
       return element ? [{ id, element }] : [];
@@ -57,23 +59,28 @@ export function useScrollSync(
       const viewportHeight = window.innerHeight;
       const maxScroll = ScrollTrigger.maxScroll(window);
       const atEnd = maxScroll > 0 && y >= maxScroll - 1;
-      const scrollLine = viewportHeight / 2;
-      const measuredSections = sections.map((element) => ({ element, rect: element.getBoundingClientRect() }));
-      const nextIndex = measuredSections.findIndex(({ rect }) => rect.top > scrollLine);
-      const activeIndex = atEnd || nextIndex === -1 ? measuredSections.length - 1 : Math.max(0, nextIndex - 1);
-      const section = measuredSections[activeIndex];
-      if (section) {
-        const start = activeIndex === 0 ? 0 : y + section.rect.top - scrollLine;
-        const next = measuredSections[activeIndex + 1];
-        const end = next ? y + next.rect.top - scrollLine : maxScroll;
-        usePortfolioStore.getState().setScrollState(
-          maxScroll ? y / maxScroll : 0,
-          atEnd ? 1 : (y - start) / Math.max(1, end - start),
-          Number(section.element.dataset.step) as PortfolioStep,
-        );
-      }
-
       const headerHeight = document.getElementById('portfolio-header')?.offsetHeight ?? 0;
+      const viewportCenter = (headerHeight + viewportHeight) / 2;
+      const slots = windows.map((element) => element.getBoundingClientRect());
+      // Switch when the gap between slots crosses the usable viewport's center.
+      // Normalize these layout-dependent bands to the four equal progress intervals.
+      const cuts = slots.slice(1).map((slot, index) =>
+        y + (slots[index].bottom + slot.top) / 2 - viewportCenter,
+      );
+      const nextCut = cuts.findIndex((cut) => y < cut);
+      const index = nextCut === -1 ? cuts.length : nextCut;
+      const start = index === 0 ? 0 : cuts[index - 1];
+      const end = cuts[index] ?? maxScroll;
+      const progress = (index + (y - start) / Math.max(1, end - start)) / slots.length;
+      usePortfolioStore.getState().setScrollProgress(atEnd ? 1 : progress);
+
+      const { activeStep } = usePortfolioStore.getState();
+      const slot = slots[activeStep - 1];
+      stage.style.visibility = slot.bottom > headerHeight && slot.top < viewportHeight ? 'visible' : 'hidden';
+      stage.style.width = slot.width + 'px';
+      stage.style.height = slot.height + 'px';
+      stage.style.transform = `translate3d(${slot.left}px, ${slot.top}px, 0)`;
+
       const anchor = anchors.reduce<SectionAnchor>((active, { id, element }) => (
         element.getBoundingClientRect().top <= headerHeight + 20 ? id : active
       ), 'inicio');
@@ -83,27 +90,6 @@ export function useScrollSync(
         setActiveAnchor(nextAnchor);
       }
 
-      let stageWindow: DOMRect | undefined;
-      let visibleHeight = 0;
-      for (const element of windows) {
-        const rect = element.getBoundingClientRect();
-        const overlap = Math.min(rect.bottom, viewportHeight) - Math.max(rect.top, headerHeight);
-        if (overlap > visibleHeight) {
-          stageWindow = rect;
-          visibleHeight = overlap;
-        }
-      }
-
-      stage.style.visibility = stageWindow ? 'visible' : 'hidden';
-      if (stageWindow) {
-        const width = Math.min(680, stageWindow.width);
-        const height = Math.min(stageWindow.height, width * 1.08);
-        const top = stageWindow.top + (stageWindow.height - height) / 2;
-        stage.style.width = width + 'px';
-        stage.style.height = height + 'px';
-        stage.style.transform = 'translate3d(-50%, ' + top + 'px, 0)';
-        stage.style.opacity = String(Math.min(1, visibleHeight / 110));
-      }
     };
 
     syncMotion();
@@ -117,6 +103,7 @@ export function useScrollSync(
     });
     const layoutObserver = new ResizeObserver(() => ScrollTrigger.refresh());
     layoutObserver.observe(main);
+    windows.forEach((element) => layoutObserver.observe(element));
     const initialAnchor = anchors.find(({ id }) => window.location.hash === '#' + id);
     if (window.scrollY === 0) initialAnchor?.element.scrollIntoView({ behavior: 'instant' });
     sync();

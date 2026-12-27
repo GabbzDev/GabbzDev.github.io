@@ -181,7 +181,7 @@ export function Step04ExperienceContact() {
   }, []);
 
   return (
-    <section id="experiencia" data-step="4" aria-labelledby="experience-title" className="py-16 lg:py-24">
+    <section id="experiencia" data-step="4" aria-labelledby="experience-title" className="py-12 lg:py-16">
       <div className="chapter-shell">
         <header className="text-center">
           <StepBadge step={4} label="EXPERIÊNCIA & CONTATO" />
@@ -190,6 +190,15 @@ export function Step04ExperienceContact() {
             Uma jornada pela realidade virtual, pela segurança e pelo ensino de programação.
           </p>
         </header>
+
+        <div className="mx-auto mt-5 flex max-w-2xl flex-col items-center">
+          <InteractivePill />
+          <div data-stage-window className="stage-window w-full" />
+          <div className="flex justify-center gap-4">
+            <StageControlButton control="orbit" />
+            <StageControlButton control="reset" />
+          </div>
+        </div>
 
         <div className="mx-auto mt-12 max-w-5xl lg:mt-16">
           <h3 id="timeline-title" className="card-title text-center">MANUAL DE INSTRUÇÕES</h3>
@@ -223,15 +232,6 @@ export function Step04ExperienceContact() {
                 );
               })}
             </ol>
-          </div>
-        </div>
-
-        <div className="mx-auto mt-14 flex max-w-2xl flex-col items-center lg:mt-20">
-          <InteractivePill />
-          <div data-stage-window className="stage-window w-full" />
-          <div className="flex justify-center gap-4">
-            <StageControlButton control="orbit" />
-            <StageControlButton control="reset" />
           </div>
         </div>
 
