@@ -4,6 +4,7 @@ export type PortfolioStep = 1 | 2 | 3 | 4;
 
 export interface PortfolioState {
   scrollProgress: number;
+  stepProgress: number;
   activeStep: PortfolioStep;
   selectedProjectId: string | null;
   hoveredProjectId: string | null;
@@ -13,6 +14,7 @@ export interface PortfolioState {
 
   setScrollProgress: (progress: number) => void;
   setActiveStep: (step: PortfolioStep) => void;
+  setScrollState: (progress: number, stepProgress: number, step: PortfolioStep) => void;
   selectProject: (projectId: string | null) => void;
   setHoveredProject: (projectId: string | null) => void;
   setExploded: (exploded: boolean) => void;
@@ -27,6 +29,7 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
 export const usePortfolioStore = create<PortfolioState>((set) => ({
   scrollProgress: 0,
+  stepProgress: 0,
   activeStep: 1,
   selectedProjectId: null,
   hoveredProjectId: null,
@@ -39,6 +42,9 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
 
   setActiveStep: (step) =>
     set({ activeStep: step }),
+
+  setScrollState: (progress, stepProgress, step) =>
+    set({ scrollProgress: clamp01(progress), stepProgress: clamp01(stepProgress), activeStep: step }),
 
   selectProject: (projectId) =>
     set({ selectedProjectId: projectId }),

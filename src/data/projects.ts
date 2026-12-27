@@ -70,6 +70,7 @@ export const PROJECTS: ProjectModule[] = [
       'Redução drástica do tempo manual de decupagem bruta',
     ],
     metrics: [
+      { label: 'Arquitetura', value: 'Pipeline de decupagem' },
       { label: 'Formatos', value: 'MP4 / MOV' },
       { label: 'Integração', value: 'DaVinci Resolve' },
     ],
@@ -97,6 +98,7 @@ export const PROJECTS: ProjectModule[] = [
       'Estrutura modular extensível sobre Fabric para Minecraft 1.21.1',
     ],
     metrics: [
+      { label: 'Arquitetura', value: 'Servidor e camada visual separados' },
       { label: 'Plataforma', value: 'Minecraft 1.21.1' },
       { label: 'Loader', value: 'Fabric (Java)' },
     ],
@@ -123,6 +125,7 @@ export const PROJECTS: ProjectModule[] = [
       'Encaixe direto na construção central sem quebrar a experiência',
     ],
     metrics: [
+      { label: 'Arquitetura', value: 'Encaixe modular na base' },
       { label: 'Status', value: 'Em breve' },
       { label: 'Encaixe', value: 'Modular' },
     ],

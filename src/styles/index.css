@@ -16,6 +16,7 @@
   --surface: #FFFFFF;
   --surface-subtle: #F8FAFC;
   --border-subtle: #E5E7EB;
+  --header-height: 64px;
 
   /* Famílias Tipográficas */
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -48,7 +49,7 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
   }
 
   body {
@@ -76,4 +77,74 @@
   samp {
     font-family: var(--font-mono);
   }
+
+  :focus-visible {
+    outline: 2px solid #896900;
+    outline-offset: 4px;
+  }
+
+  main [id] {
+    scroll-margin-top: calc(var(--header-height) + 16px);
+  }
+}
+
+@layer components {
+  .studio-stage {
+    background: radial-gradient(circle at 50% 52%, #FFFFFF 0%, #F8FAFC 72%, #F1F5F9 100%);
+  }
+
+  .stage-art {
+    visibility: hidden;
+    mask-image: radial-gradient(ellipse at center, #000 51%, transparent 76%);
+  }
+
+  .chapter-shell {
+    @apply mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-10;
+  }
+
+  .chapter-title {
+    @apply text-balance font-display text-[clamp(1.9rem,5vw,3.9rem)] leading-[1.05] font-extrabold tracking-tight;
+  }
+
+  .stage-window {
+    @apply min-h-[360px] lg:min-h-[420px];
+  }
+
+  .studio-card {
+    @apply pointer-events-auto min-w-0 rounded-2xl border border-gray-200/80 bg-white/90 p-5 backdrop-blur-md sm:p-6;
+    box-shadow: 0 14px 40px -14px rgb(17 24 39 / 9%);
+  }
+
+  .card-title {
+    @apply font-mono text-xs font-semibold tracking-[0.1em];
+  }
+
+  .tech-tag {
+    @apply rounded-full border border-gray-200/80 bg-white/90 px-2.5 py-1 font-mono text-[10px] leading-tight text-ink-secondary;
+  }
+
+  .nav-link[aria-current="location"] {
+    @apply font-semibold text-ink-primary;
+  }
+
+  .nav-link[aria-current="location"]::after {
+    @apply absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-lego-yellow content-[''];
+  }
+
+  .scroll-cue-wheel {
+    animation: scroll-cue 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes scroll-cue {
+  0%, 65%, 100% { opacity: 1; transform: translateY(0); }
+  40% { opacity: 0.25; transform: translateY(4px); }
+}
+
+@media (min-width: 1024px) {
+  :root { --header-height: 72px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue-wheel { animation: none; }
 }
