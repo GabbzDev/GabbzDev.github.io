@@ -6,6 +6,8 @@ import { MathUtils, Matrix4, Vector2 } from 'three';
 import type { Group, InstancedMesh, Texture } from 'three';
 import type { Vec3Tuple } from '../../data/projects';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+import { HERO_DESK_MODEL_PATH } from '../models/registry';
+import { LegoModelSlot } from '../primitives/LegoModelSlot';
 import { ProceduralBrick } from '../primitives/ProceduralBrick';
 import { ProceduralMinifig } from '../primitives/ProceduralMinifig';
 import { ABS_FINISH, BRICK_HEIGHT, PLATE_HEIGHT } from '../primitives/legoMetrics';
@@ -244,6 +246,7 @@ function FloatingBrick({ piece, index }: { piece: (typeof FLOATERS)[number]; ind
 
 export function HeroScene() {
   const assembly = useAssemblyTime(1);
+  const isExploded = usePortfolioStore((state) => state.isExploded);
   const terminal = useMemo(createTerminalTexture, []);
   const viewport = useMemo(createViewportTexture, []);
   useEffect(() => () => {
@@ -253,17 +256,25 @@ export function HeroScene() {
 
   return (
     <>
-      <AssemblyPart clock={assembly} at={[0, 0, 0]} spread={[0, 0, 0]} delay={0} drop={0.9}>
-        <DeskSupports />
-      </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[0, DESK_Y, -0.43]} spread={[0, 0.6, -0.55]} delay={0.18} drop={1.16}>
-        {[-1.6, 1.6].map((x) => (
-          <ProceduralBrick key={x} position-x={x} width={4} depth={4} height={PLATE_HEIGHT} color={WOOD_LIGHT} flatTop />
-        ))}
-      </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[CHAIR_X, 0, CHAIR_Z]} spread={[-0.65, 0, 0.92]} delay={0.12} drop={0.82}>
-        <SwivelChair />
-      </AssemblyPart>
+      <LegoModelSlot
+        modelPath={HERO_DESK_MODEL_PATH}
+        isExploded={isExploded}
+        fallback={(
+          <>
+            <AssemblyPart clock={assembly} at={[0, 0, 0]} spread={[0, 0, 0]} delay={0} drop={0.9}>
+              <DeskSupports />
+            </AssemblyPart>
+            <AssemblyPart clock={assembly} at={[0, DESK_Y, -0.43]} spread={[0, 0.6, -0.55]} delay={0.18} drop={1.16}>
+              {[-1.6, 1.6].map((x) => (
+                <ProceduralBrick key={x} position-x={x} width={4} depth={4} height={PLATE_HEIGHT} color={WOOD_LIGHT} flatTop />
+              ))}
+            </AssemblyPart>
+            <AssemblyPart clock={assembly} at={[CHAIR_X, 0, CHAIR_Z]} spread={[-0.65, 0, 0.92]} delay={0.12} drop={0.82}>
+              <SwivelChair />
+            </AssemblyPart>
+          </>
+        )}
+      />
       <AssemblyPart clock={assembly} at={[-1.29, SURFACE_Y, -1.07]} spread={[-1.15, 0.88, -0.62]} delay={0.32} drop={1.33}>
         <Monitor image={terminal} yaw={0.2} />
       </AssemblyPart>

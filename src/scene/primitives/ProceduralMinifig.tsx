@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { CanvasTexture, SRGBColorSpace } from 'three';
 import type { Group } from 'three';
 import type { ReactNode } from 'react';
+import { MINIFIG_MODEL_PATH } from '../models/registry';
+import { LegoModelSlot } from './LegoModelSlot';
 import { ABS_FINISH } from './legoMetrics';
 
 const YELLOW = '#f9c532';
@@ -49,7 +51,25 @@ function createFace() {
   return texture;
 }
 
-export function ProceduralMinifig({
+const ACTION_BY_POSE = { sitting: 'Typing', standing: 'Idle', waving: 'Wave' };
+
+export function ProceduralMinifig({ pose = 'standing', heldPiece, ...groupProps }: ProceduralMinifigProps) {
+  if (!MINIFIG_MODEL_PATH) {
+    return <ProceduralMinifigFallback pose={pose} heldPiece={heldPiece} {...groupProps} />;
+  }
+
+  return (
+    <group {...groupProps}>
+      <LegoModelSlot
+        modelPath={MINIFIG_MODEL_PATH}
+        animationName={ACTION_BY_POSE[pose]}
+        fallback={<ProceduralMinifigFallback pose={pose} heldPiece={heldPiece} />}
+      />
+    </group>
+  );
+}
+
+function ProceduralMinifigFallback({
   pose = 'standing', heldPiece, ...groupProps
 }: ProceduralMinifigProps) {
   const face = useMemo(createFace, []);

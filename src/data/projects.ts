@@ -21,7 +21,7 @@ export interface ProjectModule {
   demoUrl: string | null;
   status: ProjectStatus;
   color: string;
-  modelPath: string | null;
+  modelPath?: string;
   gridSlot: Vec3Tuple;
   focusOffset: Vec3Tuple;
   explodeVector: Vec3Tuple;
@@ -50,7 +50,7 @@ export const PROJECTS: ProjectModule[] = [
     demoUrl: null,
     status: 'featured',
     color: '#1E64C8',
-    modelPath: 'models/portable-penguin.glb',
+    modelPath: undefined,
     gridSlot: [0, 0, 0],
     focusOffset: [0, 0.4, 3.6],
     explodeVector: [0, -1.1, 0],
@@ -78,7 +78,7 @@ export const PROJECTS: ProjectModule[] = [
     demoUrl: null,
     status: 'featured',
     color: '#D92B2B',
-    modelPath: 'models/auto-cut-pipeline.glb',
+    modelPath: undefined,
     gridSlot: [0, 1.2, 0],
     focusOffset: [0, 1.5, 3.4],
     explodeVector: [0, 1.2, 0.6],
@@ -106,7 +106,7 @@ export const PROJECTS: ProjectModule[] = [
     demoUrl: null,
     status: 'featured',
     color: '#1F9D55',
-    modelPath: 'models/smp-combat-system.glb',
+    modelPath: undefined,
     gridSlot: [1.6, 0.6, 0],
     focusOffset: [1.8, 0.9, 3.4],
     explodeVector: [1.6, 0.4, -0.4],
@@ -133,7 +133,7 @@ export const PROJECTS: ProjectModule[] = [
     demoUrl: null,
     status: 'coming-soon',
     color: '#9CA3AF',
-    modelPath: null,
+    modelPath: undefined,
     gridSlot: [-1.6, 0.4, 0.4],
     focusOffset: [-1.8, 0.8, 3.4],
     explodeVector: [-1.6, 0.5, 0.6],

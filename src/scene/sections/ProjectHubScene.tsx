@@ -1,10 +1,11 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { Group } from 'three';
 import type { ThreeElements } from '@react-three/fiber';
 import { PROJECTS } from '../../data/projects';
 import type { PortfolioState } from '../../store/usePortfolioStore';
+import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { AutoCutModule } from '../modules/AutoCutModule';
 import { ExpansionSlotModule } from '../modules/ExpansionSlotModule';
 import { ModuleShell } from '../modules/ModuleShell';
@@ -13,6 +14,7 @@ import { RoundBaseplate } from '../modules/RoundBaseplate';
 import { SmpCombatModule } from '../modules/SmpCombatModule';
 import { HUB_BASE_Y } from '../modules/moduleLayout';
 import type { ModuleProps } from '../modules/moduleLayout';
+import { LegoModelSlot } from '../primitives/LegoModelSlot';
 import { ProceduralBrick } from '../primitives/ProceduralBrick';
 import { snapOffset, useAssemblyTime } from './assemblyMotion';
 
@@ -32,6 +34,11 @@ function GenericModule({ project }: ModuleProps) {
   return <ProceduralBrick width={2} depth={2} color={project.color} ghost={project.status === 'coming-soon'} />;
 }
 
+function ProjectModel({ project, fallback }: ModuleProps & { fallback: ReactNode }) {
+  const isExploded = usePortfolioStore((state) => state.activeStep === 3 && state.isExploded);
+  return <LegoModelSlot modelPath={project.modelPath} isExploded={isExploded} fallback={fallback} />;
+}
+
 export function ProjectHubScene(props: ThreeElements['group']) {
   const clock = useAssemblyTime(3);
   const baseplate = useRef<Group>(null);
@@ -48,9 +55,10 @@ export function ProjectHubScene(props: ThreeElements['group']) {
       </group>
       {PROJECTS.map((project, order) => {
         const Module = MODULE_BUILDERS[project.id] ?? GenericModule;
+        const procedural = <Module project={project} />;
         return (
           <ModuleShell key={project.id} project={project} order={order} clock={clock}>
-            <Module project={project} />
+            {project.modelPath ? <ProjectModel project={project} fallback={procedural} /> : procedural}
           </ModuleShell>
         );
       })}
