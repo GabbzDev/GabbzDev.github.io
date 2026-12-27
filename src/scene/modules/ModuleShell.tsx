@@ -1,11 +1,12 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Color, MathUtils } from 'three';
 import type { Group, Material, Mesh, Object3D } from 'three';
 import type { ProjectModule } from '../../data/projects';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import { STUD_PITCH } from '../primitives/legoMetrics';
 import { snapOffset } from '../sections/assemblyMotion';
 import type { useAssemblyTime } from '../sections/assemblyMotion';
@@ -49,6 +50,7 @@ const SPRING_STIFFNESS = 70;
 const SPRING_DAMPING = 11;
 
 interface DimBase {
+  material: DimmableMaterial;
   color: Color | null;
   opacity: number;
   transparent: boolean;
@@ -59,15 +61,8 @@ type DimmableMaterial = Material & { color?: Color };
 
 const grayTarget = new Color();
 
-function dimMaterial(material: DimmableMaterial, dim: number) {
-  if (material.userData.noDim === true) return;
-  const base = (material.userData.dimBase ??= {
-    color: material.color ? material.color.clone() : null,
-    opacity: material.opacity,
-    transparent: material.transparent,
-    depthWrite: material.depthWrite,
-  }) as DimBase;
-
+function dimMaterial(base: DimBase, dim: number) {
+  const { material } = base;
   if (material.color && base.color) {
     const luma = base.color.r * 0.2126 + base.color.g * 0.7152 + base.color.b * 0.0722;
     const gray = luma * 0.8 + 0.2;
@@ -82,15 +77,15 @@ function dimMaterial(material: DimmableMaterial, dim: number) {
   }
 }
 
-/** Desaturates and fades every material below `object`, except subtrees flagged `userData.noDim`. */
-function applyDim(object: Object3D, dim: number, skip = false) {
-  const skipHere = skip || object.userData.noDim === true;
+function collectDimmableMaterials(object: Object3D, materials: Set<DimmableMaterial>) {
+  if (object.userData.noDim === true) return;
   const material = (object as Mesh).material as DimmableMaterial | DimmableMaterial[] | undefined;
-  if (!skipHere && material) {
-    if (Array.isArray(material)) material.forEach((entry) => dimMaterial(entry, dim));
-    else dimMaterial(material, dim);
+  if (material) {
+    for (const entry of Array.isArray(material) ? material : [material]) {
+      if (entry.userData.noDim !== true) materials.add(entry);
+    }
   }
-  for (const child of object.children) applyDim(child, dim, skipHere);
+  for (const child of object.children) collectDimmableMaterials(child, materials);
 }
 
 /** Connector pins that slide out of the module underside in exploded view. */
@@ -105,7 +100,7 @@ function ConnectorPins({ layout }: { layout: ModuleLayout }) {
     }
   }
 
-  useFrame(() => {
+  useStopMotionFrame(() => {
     if (!pins.current) return;
     const extension = MathUtils.smoothstep(motion.explode, 0.05, 0.85);
     pins.current.visible = extension > 0.01;
@@ -145,53 +140,98 @@ export function ModuleShell({
   const canvas = useThree((state) => state.gl.domElement);
   const layout = getModuleLayout(project.id);
   const motion = useRef<ModuleMotion>({ ...IDLE_MOTION }).current;
-  const spring = useRef({ position: 0, velocity: 0, wasOut: false, hop: 99, dimApplied: 0 }).current;
+  const spring = useRef({ position: 0, velocity: 0, wasOut: false, dimApplied: 0 }).current;
+  const dimMaterials = useRef<DimBase[]>([]);
   const [slotX, slotY, slotZ] = project.gridSlot;
   const extraction = getExtraction(project);
   const explodeOffset = getExplodeOffset(project);
   const drop = 3.2 + order * 0.45;
 
-  useEffect(() => () => {
-    if (usePortfolioStore.getState().hoveredProjectId === project.id) {
-      canvas.style.cursor = '';
-      usePortfolioStore.getState().setHoveredProject(null);
-    }
+  useEffect(() => {
+    const unsubscribe = usePortfolioStore.subscribe((state, previous) => {
+      if (state.activeStep !== 3 && previous.hoveredProjectId === project.id) canvas.style.cursor = '';
+    });
+    return () => {
+      unsubscribe();
+      if (usePortfolioStore.getState().hoveredProjectId === project.id) {
+        canvas.style.cursor = '';
+        usePortfolioStore.getState().setHoveredProject(null);
+      }
+    };
   }, [canvas, project.id]);
 
-  useFrame((_, rawDelta) => {
+  useLayoutEffect(() => {
+    const root = content.current;
+    if (!root) return;
+    const originals = new WeakMap<DimmableMaterial, DimBase>();
+    const refreshMaterials = () => {
+      const materials = new Set<DimmableMaterial>();
+      collectDimmableMaterials(root, materials);
+      dimMaterials.current = Array.from(materials, (material) => {
+        const original = originals.get(material);
+        if (original) return original;
+        const base = {
+          material,
+          color: material.color?.clone() ?? null,
+          opacity: material.opacity,
+          transparent: material.transparent,
+          depthWrite: material.depthWrite,
+        };
+        originals.set(material, base);
+        if (spring.dimApplied > 0) dimMaterial(base, spring.dimApplied);
+        return base;
+      });
+    };
+    // A configured GLB can replace the procedural fallback after loading.
+    root.addEventListener('childadded', refreshMaterials);
+    root.addEventListener('childremoved', refreshMaterials);
+    refreshMaterials();
+    return () => {
+      root.removeEventListener('childadded', refreshMaterials);
+      root.removeEventListener('childremoved', refreshMaterials);
+    };
+  }, [spring]);
+
+  useStopMotionFrame((_, elapsed, reduced) => {
     const outer = group.current;
     if (!outer) return;
-    const delta = Math.min(rawDelta, 0.05);
+    const delta = Math.min(elapsed, 0.25);
     const state = usePortfolioStore.getState();
-    const active = state.activeStep === 3;
-    if (!active && state.hoveredProjectId === project.id) {
-      canvas.style.cursor = '';
-      state.setHoveredProject(null);
-    }
-    const selected = active && state.selectedProjectId === project.id;
-    const receded = active && state.selectedProjectId !== null && !selected;
-    const hovered = active && state.hoveredProjectId === project.id && !selected;
+    const selected = state.selectedProjectId === project.id;
+    const receded = state.selectedProjectId !== null && !selected;
+    const hovered = state.hoveredProjectId === project.id && !selected;
 
-    // Extraction: a spring so the module snaps back onto its pins with a small overshoot.
-    spring.velocity += (SPRING_STIFFNESS * ((selected ? 1 : 0) - spring.position) - SPRING_DAMPING * spring.velocity) * delta;
-    spring.position += spring.velocity * delta;
-    if (spring.position > 0.6) spring.wasOut = true;
-    if (spring.wasOut && !selected && spring.position < 0.05) {
-      spring.wasOut = false;
-      spring.hop = 0;
+    // Integrate the spring in small steps, publishing just one LEGO pose per sample.
+    const goal = selected ? 1 : 0;
+    if (reduced) {
+      spring.position = goal;
+      spring.velocity = 0;
+    } else {
+      const substeps = Math.ceil(delta * 60);
+      const dt = substeps === 0 ? 0 : delta / substeps;
+      for (let index = 0; index < substeps; index++) {
+        spring.velocity += (SPRING_STIFFNESS * (goal - spring.position) - SPRING_DAMPING * spring.velocity) * dt;
+        spring.position += spring.velocity * dt;
+      }
+      if (Math.abs(goal - spring.position) < 0.002 && Math.abs(spring.velocity) < 0.015) {
+        spring.position = goal;
+        spring.velocity = 0;
+      }
     }
-    spring.hop += delta;
+    if (spring.position > 0.6) spring.wasOut = true;
+    const reseated = spring.wasOut && !selected && spring.position < 0.05;
+    if (reseated) spring.wasOut = false;
 
     motion.select = Math.max(0, spring.position);
-    motion.hover = MathUtils.damp(motion.hover, hovered ? 1 : 0, 14, delta);
-    motion.dim = MathUtils.damp(motion.dim, receded ? 1 : 0, 6, delta);
-    motion.explode = MathUtils.damp(motion.explode, active && state.isExploded ? 1 : 0, 6, delta);
+    motion.hover = reduced ? 0 : MathUtils.damp(motion.hover, hovered ? 1 : 0, 14, delta);
+    motion.dim = reduced ? Number(receded) : MathUtils.damp(motion.dim, Number(receded), 6, delta);
+    motion.explode = reduced ? Number(state.isExploded) : MathUtils.damp(motion.explode, Number(state.isExploded), 8, delta);
     motion.layer = MathUtils.clamp(
       Math.max(motion.select, motion.explode * 0.85) + motion.hover * 0.22, 0, 1,
     );
 
     const arrival = snapOffset(clock.current, 0.62 + order * 0.34, drop, 0.42, 0.14);
-    const seat = snapOffset(spring.hop, 0, 0, 0.001, 0.05);
+    const seat = !reduced && reseated ? 0.025 : 0;
     outer.position.set(
       slotX + extraction[0] * spring.position + explodeOffset[0] * motion.explode,
       slotY + extraction[1] * spring.position + explodeOffset[1] * motion.explode
@@ -201,9 +241,9 @@ export function ModuleShell({
     );
 
     const dim = motion.dim < 0.002 ? 0 : motion.dim;
-    if (content.current && dim !== spring.dimApplied && (dim === 0 || Math.abs(dim - spring.dimApplied) > 0.002)) {
+    if (dim !== spring.dimApplied && (dim === 0 || Math.abs(dim - spring.dimApplied) > 0.002)) {
       spring.dimApplied = dim;
-      applyDim(content.current, dim);
+      for (const material of dimMaterials.current) dimMaterial(material, dim);
     }
   }, -0.25);
 

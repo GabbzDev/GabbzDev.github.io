@@ -1,5 +1,5 @@
 import { RoundedBox } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import type { ThreeElements } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { CanvasTexture, SRGBColorSpace } from 'three';
@@ -84,12 +84,11 @@ function ProceduralMinifigFallback({
   const rightAngle = sitting ? -1.02 : waving ? -2.15 : heldPiece ? -1.05 : -0.18;
 
   useEffect(() => () => face.dispose(), [face]);
-  useFrame(({ clock }) => {
+  useStopMotionFrame((time, _, reduced) => {
     if (!leftArm.current || !rightArm.current) return;
-    const time = clock.elapsedTime;
-    leftArm.current.rotation.x = leftAngle + (sitting ? Math.sin(time * 8.5) * 0.065 : 0);
-    rightArm.current.rotation.x = rightAngle + (sitting ? Math.sin(time * 9.2 + 1.3) * 0.065 : 0);
-    rightArm.current.rotation.z = waving ? 0.55 + Math.sin(time * 6) * 0.23 : 0.16;
+    leftArm.current.rotation.x = leftAngle + (sitting && !reduced ? Math.sin(time * 8.5) * 0.065 : 0);
+    rightArm.current.rotation.x = rightAngle + (sitting && !reduced ? Math.sin(time * 9.2 + 1.3) * 0.065 : 0);
+    rightArm.current.rotation.z = waving ? 0.55 + (reduced ? 0 : Math.sin(time * 6) * 0.23) : 0.16;
   });
 
   return (

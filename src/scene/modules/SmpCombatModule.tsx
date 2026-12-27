@@ -1,4 +1,5 @@
 import { useFrame } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import { useLayoutEffect, useRef } from 'react';
 import { AdditiveBlending, Matrix4, Vector3 } from 'three';
 import type { Group, InstancedMesh, Mesh, MeshStandardMaterial } from 'three';
@@ -33,8 +34,8 @@ function pseudoRandom(x: number, z: number) {
 
 function ServerFan({ position }: { position: Vec3Tuple }) {
   const blades = useRef<Group>(null);
-  useFrame((_, delta) => {
-    if (blades.current) blades.current.rotation.z -= delta * 5.5;
+  useStopMotionFrame((_, delta, reduced) => {
+    if (blades.current && !reduced) blades.current.rotation.z -= delta * 5.5;
   });
 
   return (
@@ -74,11 +75,12 @@ function StatusStrips({ position }: { position: Vec3Tuple }) {
   ];
 
   useFrame(({ clock }) => {
-    materials.forEach((material, index) => {
-      if (!material.current) return;
+    for (let index = 0; index < materials.length; index++) {
+      const material = materials[index];
+      if (!material.current) continue;
       const pulse = 0.55 + 0.45 * Math.sin(clock.elapsedTime * (1.6 + index * 0.7) + index * 2.1);
       material.current.emissiveIntensity = (0.4 + pulse * 1.9) * (1 - 0.65 * motion.dim);
-    });
+    }
   });
 
   return (
@@ -221,8 +223,8 @@ function VoxelFighter({ position, facing, shirt, phase }: {
   const swordArm = useRef<Group>(null);
   const offArm = useRef<Group>(null);
 
-  useFrame(({ clock }) => {
-    const time = clock.elapsedTime * 2.6 + phase;
+  useStopMotionFrame((sample, _, reduced) => {
+    const time = (reduced ? 0 : sample) * 2.6 + phase;
     if (body.current) body.current.position.y = Math.abs(Math.sin(time)) * 0.018;
     if (swordArm.current) swordArm.current.rotation.x = -1.35 + Math.sin(time) * 0.85;
     if (offArm.current) offArm.current.rotation.x = Math.sin(time + Math.PI) * 0.5;
@@ -258,9 +260,9 @@ function EnergyCrystal({ crystal }: { crystal: (typeof CRYSTALS)[number] }) {
   const core = useRef<MeshStandardMaterial>(null);
   const halo = useRef<Mesh>(null);
 
-  useFrame(({ clock }) => {
-    if (!group.current || !core.current || !halo.current) return;
-    const time = clock.elapsedTime;
+  useStopMotionFrame((sample, _, reduced) => {
+    if (!group.current) return;
+    const time = reduced ? 0 : sample;
     const angle = time * 0.55 + crystal.phase;
     group.current.position.set(
       Math.cos(angle) * crystal.radius * 0.82,
@@ -268,8 +270,11 @@ function EnergyCrystal({ crystal }: { crystal: (typeof CRYSTALS)[number] }) {
       Math.sin(angle) * crystal.radius,
     );
     group.current.rotation.y = time * 1.2 + crystal.phase;
+  });
+  useFrame(({ clock }) => {
+    if (!core.current || !halo.current) return;
     const dim = 1 - 0.65 * motion.dim;
-    const flicker = 0.85 + 0.15 * Math.sin(time * 4 + crystal.phase * 3);
+    const flicker = 0.85 + 0.15 * Math.sin(clock.elapsedTime * 4 + crystal.phase * 3);
     core.current.emissiveIntensity = 1.9 * flicker * dim;
     (halo.current.material as MeshStandardMaterial).opacity = 0.2 * flicker * dim;
   });
@@ -308,14 +313,14 @@ function LayerPins() {
   const motion = useModuleMotion();
   const positions: [number, number][] = [[-0.4, -0.8], [0.4, -0.8], [-0.4, 0], [0.4, 0], [-0.4, 0.8], [0.4, 0.8]];
 
-  useFrame(() => {
+  useStopMotionFrame(() => {
     if (!group.current) return;
     const travel = motion.layer * LAYER_TRAVEL;
     group.current.visible = travel > 0.02;
-    group.current.children.forEach((pin) => {
+    for (const pin of group.current.children) {
       pin.scale.y = Math.max(travel, 0.001);
       pin.position.y = travel / 2;
-    });
+    }
   });
 
   return (
@@ -334,7 +339,7 @@ export function SmpCombatModule({ project }: ModuleProps) {
   const motion = useModuleMotion();
   const arena = useRef<Group>(null);
 
-  useFrame(() => {
+  useStopMotionFrame(() => {
     if (arena.current) arena.current.position.y = BASE_TOP + motion.layer * LAYER_TRAVEL;
   });
 

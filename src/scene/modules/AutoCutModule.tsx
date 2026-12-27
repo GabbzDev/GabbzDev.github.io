@@ -1,4 +1,5 @@
 import { useFrame } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import { useEffect, useMemo, useRef } from 'react';
 import { MathUtils } from 'three';
 import type { Group, Mesh, MeshStandardMaterial } from 'three';
@@ -25,9 +26,9 @@ function SilenceBrick({ index }: { index: number }) {
   const group = useRef<Group>(null);
   const long = index % 3 === 1;
 
-  useFrame(({ clock }) => {
+  useStopMotionFrame((sample, _, reduced) => {
     if (!group.current) return;
-    const progress = ((clock.elapsedTime / SILENCE_PERIOD) + index / SILENCE_COUNT) % 1;
+    const progress = (((reduced ? 0 : sample) / SILENCE_PERIOD) + index / SILENCE_COUNT) % 1;
     const ride = Math.min(progress / 0.86, 1);
     const fall = MathUtils.clamp((progress - 0.86) / 0.14, 0, 1);
     const appear = MathUtils.smoothstep(progress, 0, 0.05);
@@ -62,11 +63,12 @@ function ConveyorBelt() {
 
   useEffect(() => () => belt.dispose(), [belt]);
 
-  useFrame(({ clock }, delta) => {
+  useStopMotionFrame((sample, delta, reduced) => {
+    if (reduced) return;
     // Matches the bricks' travel speed: the belt surface advances toward +z.
     belt.offset.y += delta * (BELT_END - BELT_START) / SILENCE_PERIOD / 0.86 * (5 / 1.5);
     if (scanner.current) {
-      scanner.current.position.y = BELT_TOP + 0.08 + (Math.sin(clock.elapsedTime * 2.4) * 0.5 + 0.5) * 0.3;
+      scanner.current.position.y = BELT_TOP + 0.08 + (Math.sin(sample * 2.4) * 0.5 + 0.5) * 0.3;
     }
   });
 
@@ -160,12 +162,14 @@ function VideoCamera({ position }: { position: Vec3Tuple }) {
   const reels = [useRef<Group>(null), useRef<Group>(null)];
   const recLight = useRef<MeshStandardMaterial>(null);
 
-  useFrame(({ clock }) => {
-    const time = clock.elapsedTime;
+  useStopMotionFrame((sample, _, reduced) => {
+    const time = reduced ? 0 : sample;
     if (reels[0].current) reels[0].current.rotation.x = time * 1.6;
     if (reels[1].current) reels[1].current.rotation.x = time * 1.31 + 1;
+  });
+  useFrame(({ clock }) => {
     if (recLight.current) {
-      recLight.current.emissiveIntensity = (Math.sin(time * 3.1) > 0 ? 3 : 0.25) * (1 - 0.7 * motion.dim);
+      recLight.current.emissiveIntensity = (Math.sin(clock.elapsedTime * 3.1) > 0 ? 3 : 0.25) * (1 - 0.7 * motion.dim);
     }
   });
 
@@ -219,9 +223,9 @@ function VideoCamera({ position }: { position: Vec3Tuple }) {
 function Clapperboard({ position }: { position: Vec3Tuple }) {
   const stick = useRef<Group>(null);
 
-  useFrame(({ clock }) => {
+  useStopMotionFrame((time, _, reduced) => {
     if (!stick.current) return;
-    const cycle = (clock.elapsedTime % 3.4) / 3.4;
+    const cycle = reduced ? 0 : (time % 3.4) / 3.4;
     // Open slowly, snap shut: the "cut" that trims each silence.
     const open = cycle < 0.78 ? MathUtils.smootherstep(cycle, 0, 0.45) * 0.55 : 0.55 * (1 - MathUtils.smoothstep(cycle, 0.78, 0.84));
     stick.current.rotation.z = open;

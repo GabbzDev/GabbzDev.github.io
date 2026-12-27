@@ -41,7 +41,15 @@ export function useScrollSync(
       return element ? [{ id, element }] : [];
     });
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const header = document.getElementById('portfolio-header');
+    const contact = anchors.some(({ id }) => id === 'contato');
     let currentAnchor: SectionAnchor = 'inicio';
+    let viewportHeight = 0;
+    let headerHeight = 0;
+    let maxScroll = 0;
+    let slots: { top: number; bottom: number; left: number; width: string; height: string }[] = [];
+    let cuts: number[] = [];
+    let anchorTops: number[] = [];
 
     const tick = (seconds: number) => lenisRef.current?.raf(seconds * 1000);
     const syncMotion = () => {
@@ -49,27 +57,18 @@ export function useScrollSync(
       lenisRef.current = null;
       if (motionPreference.matches) return;
 
-      const lenis = new Lenis({ lerp: 0.095, smoothWheel: true });
+      const lenis = new Lenis({ lerp: 0.095, smoothWheel: true, autoRaf: false });
       lenis.on('scroll', ScrollTrigger.update);
       if (usePortfolioStore.getState().isPreloaderVisible) lenis.stop();
       lenisRef.current = lenis;
     };
 
     const sync = () => {
+      if (!slots.length) return;
       const y = window.scrollY;
-      const viewportHeight = window.innerHeight;
-      const maxScroll = ScrollTrigger.maxScroll(window);
       const atEnd = maxScroll > 0 && y >= maxScroll - 1;
-      const headerHeight = document.getElementById('portfolio-header')?.offsetHeight ?? 0;
-      const viewportCenter = (headerHeight + viewportHeight) / 2;
-      const slots = windows.map((element) => element.getBoundingClientRect());
-      // Switch when the gap between slots crosses the usable viewport's center.
-      // Normalize these layout-dependent bands to the four equal progress intervals.
-      const cuts = slots.slice(1).map((slot, index) =>
-        y + (slots[index].bottom + slot.top) / 2 - viewportCenter,
-      );
-      const nextCut = cuts.findIndex((cut) => y < cut);
-      const index = nextCut === -1 ? cuts.length : nextCut;
+      let index = 0;
+      while (index < cuts.length && y >= cuts[index]) index++;
       const start = index === 0 ? 0 : cuts[index - 1];
       const end = cuts[index] ?? maxScroll;
       const progress = (index + (y - start) / Math.max(1, end - start)) / slots.length;
@@ -77,20 +76,42 @@ export function useScrollSync(
 
       const { activeStep } = usePortfolioStore.getState();
       const slot = slots[activeStep - 1];
-      stage.style.visibility = slot.bottom > headerHeight && slot.top < viewportHeight ? 'visible' : 'hidden';
-      stage.style.width = slot.width + 'px';
-      stage.style.height = slot.height + 'px';
-      stage.style.transform = `translate3d(${slot.left}px, ${slot.top}px, 0)`;
+      const top = slot.top - y;
+      const visibility = slot.bottom - y > headerHeight && top < viewportHeight ? 'visible' : 'hidden';
+      if (stage.style.visibility !== visibility) stage.style.visibility = visibility;
+      if (stage.style.width !== slot.width) stage.style.width = slot.width;
+      if (stage.style.height !== slot.height) stage.style.height = slot.height;
+      stage.style.transform = `translate3d(${slot.left - window.scrollX}px, ${top}px, 0)`;
 
-      const anchor = anchors.reduce<SectionAnchor>((active, { id, element }) => (
-        element.getBoundingClientRect().top <= headerHeight + 20 ? id : active
-      ), 'inicio');
-      const nextAnchor = atEnd && document.getElementById('contato') ? 'contato' : anchor;
+      let nextAnchor: SectionAnchor = 'inicio';
+      for (let i = 0; i < anchors.length; i++) {
+        if (anchorTops[i] - y <= headerHeight + 20) nextAnchor = anchors[i].id;
+      }
+      if (atEnd && contact) nextAnchor = 'contato';
       if (nextAnchor !== currentAnchor) {
         currentAnchor = nextAnchor;
         setActiveAnchor(nextAnchor);
       }
+    };
 
+    const refresh = () => {
+      const y = window.scrollY;
+      const x = window.scrollX;
+      viewportHeight = window.innerHeight;
+      headerHeight = header?.offsetHeight ?? 0;
+      maxScroll = ScrollTrigger.maxScroll(window);
+      const viewportCenter = (headerHeight + viewportHeight) / 2;
+      slots = windows.map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          top: rect.top + y, bottom: rect.bottom + y, left: rect.left + x,
+          width: rect.width + 'px', height: rect.height + 'px',
+        };
+      });
+      // Switch when the gap between slots crosses the usable viewport's center.
+      cuts = slots.slice(1).map((slot, index) => (slots[index].bottom + slot.top) / 2 - viewportCenter);
+      anchorTops = anchors.map(({ element }) => element.getBoundingClientRect().top + y);
+      sync();
     };
 
     syncMotion();
@@ -105,14 +126,16 @@ export function useScrollSync(
       start: 0,
       end: 'max',
       onUpdate: sync,
-      onRefresh: sync,
+      onRefresh: refresh,
     });
     const layoutObserver = new ResizeObserver(() => ScrollTrigger.refresh());
     layoutObserver.observe(main);
     windows.forEach((element) => layoutObserver.observe(element));
+    anchors.forEach(({ element }) => layoutObserver.observe(element));
+    if (header) layoutObserver.observe(header);
     const initialAnchor = anchors.find(({ id }) => window.location.hash === '#' + id);
     if (window.scrollY === 0) initialAnchor?.element.scrollIntoView({ behavior: 'instant' });
-    sync();
+    refresh();
 
     return () => {
       unsubscribe();

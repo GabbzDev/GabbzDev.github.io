@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   Color, ExtrudeGeometry, LatheGeometry, MathUtils, Matrix4, Path, Shape, Vector2,
@@ -117,12 +117,13 @@ export function RoundBaseplate({
     }
   }, [gridPositions, ringCount, ringRadius]);
 
-  useFrame((_, delta) => {
-    if (!ring.current) return;
+  useStopMotionFrame((_, delta, reduced) => {
+    if (!ring.current || reduced || spinSpeed === 0) return;
     const state = usePortfolioStore.getState();
     const paused = pauseWhen ? pauseWhen(state) : false;
-    speed.current = MathUtils.damp(speed.current, paused ? 0 : spinSpeed, 3.2, Math.min(delta, 0.05));
-    ring.current.rotation.y += speed.current * Math.min(delta, 0.05);
+    const elapsed = Math.min(delta, 0.25);
+    speed.current = MathUtils.damp(speed.current, paused ? 0 : spinSpeed, 3.2, elapsed);
+    ring.current.rotation.y += speed.current * elapsed;
   });
 
   return (

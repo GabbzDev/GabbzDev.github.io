@@ -1,9 +1,9 @@
-import { useAnimations, useGLTF } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
 import { useEffect, useMemo, useRef } from 'react';
-import { Box3, Group, LoopRepeat, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from 'three';
-import type { Material, Mesh, Object3D } from 'three';
+import { AnimationMixer, Box3, Group, LoopRepeat, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from 'three';
+import type { AnimationAction, Material, Mesh, Object3D } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { prefersReducedMotion, useStopMotionFrame } from '../animation/stopMotion';
 import { configureModelLoader } from '../models/loadModel';
 import { ABS_IMPERFECTION_CONFIG, getAbsImperfectionMaps } from './absImperfections';
 
@@ -49,13 +49,14 @@ function prepareModel(scene: Group, absImperfections: boolean) {
         material.roughnessMap = roughnessMap;
         material.roughness = ABS_IMPERFECTION_CONFIG.baseRoughness;
         if (material instanceof MeshPhysicalMaterial) {
+          material.clearcoat = ABS_IMPERFECTION_CONFIG.clearcoat;
           material.clearcoatRoughnessMap = roughnessMap;
           material.clearcoatRoughness = ABS_IMPERFECTION_CONFIG.clearcoatRoughness;
         }
       }
       if (bumpMap) {
         material.bumpMap = bumpMap;
-        material.bumpScale = ABS_IMPERFECTION_CONFIG.bumpScale * 0.85;
+        material.bumpScale = ABS_IMPERFECTION_CONFIG.minifigBumpScale;
       }
       if (projectMaps && (roughnessMap || bumpMap)) material.onBeforeCompile = projectAbsMaps;
     }
@@ -103,22 +104,36 @@ function prepareModel(scene: Group, absImperfections: boolean) {
 export default function LegoModelAsset({ url, isExploded, animationName, absImperfections = false }: LegoModelAssetProps) {
   const { scene, animations } = useGLTF(url, false, false, configureModelLoader);
   const { model, materials, offsets } = useMemo(() => prepareModel(scene, absImperfections), [scene, absImperfections]);
-  const { actions, names } = useAnimations(animations, model);
-  const clipName = animationName && names.includes(animationName) ? animationName : names[0];
+  const mixer = useMemo(() => new AnimationMixer(model), [model]);
+  const clip = animations.find((animation) => animation.name === animationName) ?? animations[0];
+  const currentAction = useRef<AnimationAction | null>(null);
   const separation = useRef(0);
 
   useEffect(() => () => materials.forEach((material) => material.dispose()), [materials]);
-  useEffect(() => {
-    if (clipName === undefined) return;
-    const action = actions[clipName];
-    if (!action) return;
-    action.reset().setLoop(LoopRepeat, Infinity).fadeIn(0.2).play();
-    return () => { action.fadeOut(0.2); };
-  }, [actions, clipName]);
+  useEffect(() => () => {
+    mixer.stopAllAction();
+    mixer.uncacheRoot(model);
+    currentAction.current = null;
+  }, [mixer, model]);
 
-  useFrame((_, delta) => {
+  useEffect(() => {
+    if (!clip) return;
+    const previous = currentAction.current;
+    const action = mixer.clipAction(clip).reset().setLoop(LoopRepeat, Infinity).play();
+    if (previous && previous !== action) {
+      if (prefersReducedMotion()) previous.stop();
+      else previous.crossFadeTo(action, 0.2, false);
+    }
+    currentAction.current = action;
+    mixer.update(0);
+  }, [clip, mixer]);
+
+  useStopMotionFrame((_, delta, reduced) => {
+    if (!reduced && delta > 0 && currentAction.current) mixer.update(delta);
     if (offsets.length === 0) return;
-    separation.current = MathUtils.damp(separation.current, isExploded ? 1 : 0, 7, delta);
+    const target = isExploded ? 1 : 0;
+    const next = reduced ? target : MathUtils.damp(separation.current, target, 9, delta);
+    separation.current = Math.abs(next - target) < 0.002 ? target : next;
     for (const { pivot, offset } of offsets) {
       pivot.position.copy(offset).multiplyScalar(separation.current);
     }

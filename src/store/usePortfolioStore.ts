@@ -71,8 +71,10 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
 
   setScrollProgress: (progress) => {
     const scrollProgress = clamp01(progress);
+    if (scrollProgress === get().scrollProgress) return;
     const index = Math.min(PORTFOLIO_STEPS.length - 1, Math.floor(scrollProgress * PORTFOLIO_STEPS.length));
-    set({ scrollProgress, activeStep: PORTFOLIO_STEPS[index] });
+    const activeStep = PORTFOLIO_STEPS[index];
+    set({ scrollProgress, activeStep, hoveredProjectId: activeStep === 3 ? get().hoveredProjectId : null });
   },
 
   selectProject: (projectId) =>

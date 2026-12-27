@@ -1,5 +1,6 @@
 import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { useFrame, useThree } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import type { ThreeElements } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { MathUtils, Vector2 } from 'three';
@@ -106,11 +107,11 @@ const EMBLEM_POSITIONS: Record<string, Vec3Tuple> = {
 function JourneyEmblem({ experience, position }: { experience: ExperienceItem; position: Vec3Tuple }) {
   const emblem = useRef<Group>(null);
   const { id, accentColor } = experience;
-  useFrame(({ clock }) => {
+  useStopMotionFrame((sample, _, reduced) => {
     if (!emblem.current) return;
-    const time = clock.elapsedTime * 1.2 + position[0];
+    const time = reduced ? 0 : sample * 1.2 + position[0];
     emblem.current.position.y = position[1] + Math.sin(time) * 0.11;
-    emblem.current.rotation.y = 0.16 + Math.cos(time * 0.68) * 0.2;
+    emblem.current.rotation.y = 0.16 + (reduced ? 0 : Math.cos(time * 0.68) * 0.2);
     emblem.current.rotation.z = Math.sin(time * 0.8) * 0.08;
   });
 

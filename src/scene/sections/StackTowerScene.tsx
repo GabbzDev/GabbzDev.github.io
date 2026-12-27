@@ -1,6 +1,6 @@
 import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { RoundedBox, Text } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import { Suspense, useRef } from 'react';
 import { MathUtils } from 'three';
 import type { Group } from 'three';
@@ -85,10 +85,11 @@ function TowerLayer({
   const rest = PLATE_HEIGHT + index * LAYER_HEIGHT;
   const drop = 1.48 + index * 0.19;
 
-  useFrame((_, delta) => {
+  useStopMotionFrame((_, delta, reduced) => {
     if (!group.current) return;
-    const exploded = usePortfolioStore.getState().isExploded;
-    separation.current = MathUtils.damp(separation.current, exploded ? 1 : 0, 7, delta);
+    const target = usePortfolioStore.getState().isExploded ? 1 : 0;
+    const next = reduced ? target : MathUtils.damp(separation.current, target, 9, delta);
+    separation.current = Math.abs(next - target) < 0.002 ? target : next;
     group.current.position.y = rest + separation.current * index * 0.68
       + snapOffset(clock.current, 0.05 + index * 0.29, drop, 0.36, 0.18);
   });

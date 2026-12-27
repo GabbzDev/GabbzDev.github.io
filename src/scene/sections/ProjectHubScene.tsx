@@ -1,5 +1,5 @@
 import { LegoLightFixture } from '../primitives/LegoLightFixture';
-import { useFrame } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import { useRef } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import type { Group } from 'three';
@@ -44,7 +44,7 @@ export function ProjectHubScene(props: ThreeElements['group']) {
   const clock = useAssemblyTime(3);
   const baseplate = useRef<Group>(null);
 
-  useFrame(() => {
+  useStopMotionFrame(() => {
     // The baseplate rises into place first; modules then drop onto its studs in cascade.
     if (baseplate.current) baseplate.current.position.y = snapOffset(clock.current, 0, -2.2, 0.6, 0);
   });

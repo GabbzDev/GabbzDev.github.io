@@ -1,4 +1,5 @@
 import { useFrame } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import { useEffect, useMemo, useRef } from 'react';
 import { BoxGeometry, EdgesGeometry } from 'three';
 import type { Group, LineBasicMaterial } from 'three';
@@ -31,6 +32,9 @@ function GhostSlot({ color }: { color: string }) {
   useFrame(({ clock }) => {
     const time = clock.elapsedTime;
     if (outline.current) outline.current.opacity = (0.5 + 0.35 * Math.sin(time * 2.1)) * (1 - 0.5 * motion.dim);
+  });
+  useStopMotionFrame((sample, _, reduced) => {
+    const time = reduced ? 0 : sample;
     if (marker.current) {
       marker.current.position.y = 0.26 + Math.sin(time * 1.5) * 0.04;
       marker.current.rotation.y = time * 0.9;

@@ -1,11 +1,12 @@
 import { Component, Suspense, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { ContactShadows, Environment, Lightformer, useProgress } from '@react-three/drei';
+import { Environment, Lightformer, useProgress } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useTranslations } from '../i18n/useTranslations';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import type { PortfolioStep } from '../store/usePortfolioStore';
+import { AnimationStepContext, stepTime } from './animation/stopMotion';
 import { CameraRig, INITIAL_CAMERA_POSITION } from './CameraRig';
 import { HeroScene } from './sections/HeroScene';
 import { ProjectHubScene } from './sections/ProjectHubScene';
@@ -36,9 +37,11 @@ function StageSection({ step, children }: { step: PortfolioStep; children: React
   }, -1.75);
 
   return (
-    <group ref={group} visible={initiallyActive}>
-      {children}
-    </group>
+    <AnimationStepContext.Provider value={step}>
+      <group ref={group} visible={initiallyActive} userData={{ portfolioStep: step }}>
+        {children}
+      </group>
+    </AnimationStepContext.Provider>
   );
 }
 
@@ -63,11 +66,23 @@ function SceneReadiness() {
       gl.setSize(width, height, false);
       perspective.aspect = width / height;
       perspective.updateProjectionMatrix();
+      const sections = scene.children.filter((child) => child.userData.portfolioStep);
+      const visibility = sections.map((section) => section.visible);
       try {
-        gl.compile(scene, camera);
+        // Lights differ per section. Warm their shader variants and upload visible meshes
+        // behind the preloader while keeping the same scene, materials and renderer.
+        for (const section of sections) {
+          for (const child of sections) child.visible = child === section;
+          gl.compile(scene, camera);
+          gl.shadowMap.needsUpdate = true;
+          gl.render(scene, camera);
+        }
       } catch (error) {
         console.error('Failed to compile the initial WebGL scene', error);
         return false;
+      } finally {
+        sections.forEach((section, index) => { section.visible = visibility[index]; });
+        gl.shadowMap.needsUpdate = true;
       }
       return true;
     };
@@ -122,19 +137,54 @@ const sky = new THREE.Color('#111824');
 const dayGround = new THREE.Color('#dde3ee');
 const ground = new THREE.Color('#04060A');
 const moon = new THREE.Color('#6C7E99');
+const dayContact = new THREE.Color('#747980');
 const contact = new THREE.Color('#020305');
+const shadowFootprints = [
+  [8.9, 6.8], [10, 6.7], [9.9, 9.9], [7.8, 7.8],
+] as const;
+
+function makeContactTexture() {
+  const size = 64;
+  const pixels = new Uint8Array(size * size * 4).fill(255);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const distance = Math.hypot((x + 0.5) * 2 / size - 1, (y + 0.5) * 2 / size - 1);
+      const alpha = 1 - THREE.MathUtils.smoothstep(distance, 0.12, 0.95);
+      pixels[(y * size + x) * 4 + 3] = Math.round(alpha * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, size, size);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const contactTexture = makeContactTexture();
 
 function StudioLights() {
   const hemi = useRef<THREE.HemisphereLight>(null!);
   const ambient = useRef<THREE.AmbientLight>(null!);
   const key = useRef<THREE.DirectionalLight>(null!);
   const fill = useRef<THREE.DirectionalLight>(null!);
-  const shadows = useRef<THREE.Group>(null!);
+  const shadowPlane = useRef<THREE.Mesh>(null!);
+  const shadowMaterial = useRef<THREE.MeshBasicMaterial>(null!);
   const background = useRef<THREE.Color>(null!);
   const blend = useRef(usePortfolioStore.getState().theme === 'dark' ? 1 : 0);
+  const lastShadow = useRef({ time: -1, step: 0 });
 
-  useFrame(({ scene }, delta) => {
-    const target = usePortfolioStore.getState().theme === 'dark' ? 1 : 0;
+  useFrame(({ clock, gl, scene }, delta) => {
+    const { activeStep, theme } = usePortfolioStore.getState();
+    const shadowTime = stepTime(clock.elapsedTime);
+    const shadow = lastShadow.current;
+    if (shadow.time !== shadowTime || shadow.step !== activeStep) {
+      gl.shadowMap.needsUpdate = true;
+      shadow.time = shadowTime;
+      shadow.step = activeStep;
+      const footprint = shadowFootprints[activeStep - 1];
+      shadowPlane.current.scale.set(footprint[0], footprint[1], 1);
+    }
+
+    const target = theme === 'dark' ? 1 : 0;
     const t = THREE.MathUtils.damp(blend.current, target, 10, delta);
     blend.current = Math.abs(t - target) < 0.001 ? target : t;
     const mix = blend.current;
@@ -152,9 +202,8 @@ function StudioLights() {
     key.current.intensity = THREE.MathUtils.lerp(2.15, 0.88, mix);
     fill.current.intensity = THREE.MathUtils.lerp(0.75, 0.25, mix);
     scene.environmentIntensity = THREE.MathUtils.lerp(0.65, 0.28, mix);
-    const plane = shadows.current.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-    plane.material.color.lerpColors(white, contact, mix);
-    plane.material.opacity = THREE.MathUtils.lerp(0.34, 0.48, mix);
+    shadowMaterial.current.color.lerpColors(dayContact, contact, mix);
+    shadowMaterial.current.opacity = THREE.MathUtils.lerp(0.26, 0.48, mix);
   });
 
   return (
@@ -166,7 +215,7 @@ function StudioLights() {
         position={[-4.5, 8, 5.5]}
         intensity={2.15}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-7}
         shadow-camera-right={7}
         shadow-camera-top={7}
@@ -175,8 +224,10 @@ function StudioLights() {
         shadow-bias={-0.00018}
       />
       <directionalLight ref={fill} position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
-      <ContactShadows ref={shadows} position={[0, -0.01, 0]} color="#020305"
-        opacity={0.34} scale={18} blur={2.2} far={6} />
+      <mesh ref={shadowPlane} position-y={-0.01} rotation-x={-Math.PI / 2}>
+        <planeGeometry />
+        <meshBasicMaterial ref={shadowMaterial} map={contactTexture} transparent depthWrite={false} />
+      </mesh>
     </>
   );
 }
@@ -188,15 +239,17 @@ function StageContent() {
     <div className="relative h-full w-full transition-none" data-orbit={orbit}>
       <Canvas
         shadows
-        dpr={[1, 2]}
+        dpr={[1, 1.5]}
         resize={{ debounce: 0, scroll: false }}
         camera={{ position: INITIAL_CAMERA_POSITION, fov: 40, near: 0.1, far: 100 }}
         gl={{
+          powerPreference: 'high-performance',
           antialias: true,
           alpha: true,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.05,
         }}
+        onCreated={({ gl }) => { gl.shadowMap.autoUpdate = false; }}
       >
         <Suspense fallback={null}>
           <Environment resolution={128} environmentIntensity={0.65}>

@@ -22,6 +22,7 @@ export const CLEAN_ABS_FINISH = {
 export const ABS_FINISH = {
   ...CLEAN_ABS_FINISH,
   roughness: ABS_IMPERFECTION_CONFIG.baseRoughness,
+  clearcoat: ABS_IMPERFECTION_CONFIG.clearcoat,
   clearcoatRoughness: ABS_IMPERFECTION_CONFIG.clearcoatRoughness,
   bumpScale: ABS_IMPERFECTION_CONFIG.bumpScale,
   get roughnessMap() { return getAbsImperfectionMaps().roughnessMap; },

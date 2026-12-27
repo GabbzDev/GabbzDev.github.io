@@ -11,7 +11,8 @@ import { HERO_DESK_MODEL_PATH } from '../models/registry';
 import { LegoModelSlot } from '../primitives/LegoModelSlot';
 import { ProceduralBrick } from '../primitives/ProceduralBrick';
 import { ProceduralMinifig } from '../primitives/ProceduralMinifig';
-import { ABS_FINISH, BRICK_HEIGHT, PLATE_HEIGHT } from '../primitives/legoMetrics';
+import { useStopMotionFrame } from '../animation/stopMotion';
+import { ABS_FINISH, BRICK_HEIGHT, PLATE_HEIGHT, SEAM_GAP, STUD_HEIGHT } from '../primitives/legoMetrics';
 import { createTerminalTexture, createViewportTexture } from '../primitives/screenTextures';
 import { snapOffset, useAssemblyTime } from './assemblyMotion';
 
@@ -28,15 +29,15 @@ const CHAIR_Z = 1.42;
 const CHAIR_ANGLE = 2.68;
 
 const FLOATERS: { center: Vec3Tuple; color: string; width: number; depth: number; height: number }[] = [
-  { center: [-3.7, 2.75, -0.75], color: '#f5c518', width: 2, depth: 1, height: PLATE_HEIGHT },
-  { center: [-2.4, 3.62, -2.1], color: '#1e64c8', width: 1, depth: 1, height: BRICK_HEIGHT },
-  { center: [0.15, 3.92, -2.45], color: '#d92b2b', width: 2, depth: 1, height: PLATE_HEIGHT },
-  { center: [2.58, 3.43, -2.12], color: '#1f9d55', width: 2, depth: 1, height: BRICK_HEIGHT },
-  { center: [3.62, 2.33, -0.78], color: '#f5c518', width: 1, depth: 1, height: PLATE_HEIGHT },
-  { center: [3.21, 0.62, 1.3], color: '#1e64c8', width: 2, depth: 1, height: PLATE_HEIGHT },
-  { center: [2.03, 0.37, 2.24], color: '#d92b2b', width: 1, depth: 1, height: PLATE_HEIGHT },
-  { center: [-3.28, 0.52, 2.04], color: '#1f9d55', width: 1, depth: 2, height: PLATE_HEIGHT },
-  { center: [-3.9, 1.34, 0.88], color: '#d92b2b', width: 1, depth: 1, height: PLATE_HEIGHT },
+  { center: [-4.62, 3.43, -0.65], color: '#f5c518', width: 2, depth: 1, height: PLATE_HEIGHT },
+  { center: [-2.4, 4.43, -3.34], color: '#1e64c8', width: 1, depth: 1, height: BRICK_HEIGHT },
+  { center: [0.15, 4.74, -3.35], color: '#d92b2b', width: 2, depth: 1, height: PLATE_HEIGHT },
+  { center: [2.72, 4.77, -3.42], color: '#1f9d55', width: 2, depth: 1, height: BRICK_HEIGHT },
+  { center: [4.5, 2.33, -0.52], color: '#f5c518', width: 1, depth: 1, height: PLATE_HEIGHT },
+  { center: [4.05, 1.24, 2.18], color: '#1e64c8', width: 2, depth: 1, height: PLATE_HEIGHT },
+  { center: [2.03, 0.93, 2.24], color: '#d92b2b', width: 1, depth: 1, height: PLATE_HEIGHT },
+  { center: [-4.48, 1.24, 1.88], color: '#1f9d55', width: 1, depth: 2, height: PLATE_HEIGHT },
+  { center: [-4.13, 1.4, -0.07], color: '#d92b2b', width: 1, depth: 1, height: PLATE_HEIGHT },
 ];
 
 function AssemblyPart({
@@ -51,11 +52,11 @@ function AssemblyPart({
 }) {
   const group = useRef<Group>(null);
   const separation = useRef(0);
-  useFrame((_, delta) => {
+  useStopMotionFrame((_, delta, reduced) => {
     if (!group.current) return;
-    separation.current = MathUtils.damp(
-      separation.current, usePortfolioStore.getState().isExploded ? 1 : 0, 7, delta,
-    );
+    const target = usePortfolioStore.getState().isExploded ? 1 : 0;
+    const next = reduced ? target : MathUtils.damp(separation.current, target, 9, delta);
+    separation.current = Math.abs(next - target) < 0.002 ? target : next;
     const distance = separation.current;
     group.current.position.set(
       at[0] + spread[0] * distance,
@@ -97,8 +98,8 @@ function DeskSupports() {
 
 function SwivelChair() {
   const swivel = useRef<Group>(null);
-  useFrame(({ clock }) => {
-    if (swivel.current) swivel.current.rotation.y = Math.sin(clock.elapsedTime * 1.25) * 0.025;
+  useStopMotionFrame((time, _, reduced) => {
+    if (swivel.current) swivel.current.rotation.y = reduced ? 0 : Math.sin(time * 1.25) * 0.025;
   });
 
   return (
@@ -227,25 +228,29 @@ function Mug() {
 
 function FloatingBrick({ piece, index }: { piece: (typeof FLOATERS)[number]; index: number }) {
   const group = useRef<Group>(null);
-  useFrame(({ clock }) => {
-    if (!group.current?.parent?.visible) return;
-    const time = clock.elapsedTime * (0.75 + index * 0.04);
+  // The pivot is at the center of the body and studs, so the same swept sphere
+  // covers every rotation. Placements also allow 0.11 on X/Z and 0.213 on Y.
+  const halfHeight = (piece.height - SEAM_GAP + STUD_HEIGHT) / 2;
+  useStopMotionFrame((sample, _, reduced) => {
+    if (!group.current) return;
+    const time = sample * (0.75 + index * 0.04);
     const phase = index * 2.13;
+    const sway = reduced ? 0 : 1;
     group.current.position.set(
-      piece.center[0] + 0.11 * Math.cos(time * 0.7 + phase),
-      piece.center[1] + 0.17 * Math.sin(time + phase) + 0.043 * Math.sin(2.2 * time + phase),
-      piece.center[2] + 0.11 * Math.sin(time * 0.62 + phase),
+      piece.center[0] + sway * 0.11 * Math.cos(time * 0.7 + phase),
+      piece.center[1] + sway * (0.17 * Math.sin(time + phase) + 0.043 * Math.sin(2.2 * time + phase)),
+      piece.center[2] + sway * 0.11 * Math.sin(time * 0.62 + phase),
     );
     group.current.rotation.set(
-      0.22 + 0.15 * Math.sin(time + phase),
-      index * 0.67 + 0.17 * Math.cos(time * 0.9 + phase),
-      0.24 * Math.cos(time + phase),
+      0.22 + sway * 0.15 * Math.sin(time + phase),
+      index * 0.67 + sway * time * 0.43,
+      sway * 0.24 * Math.cos(time + phase),
     );
   });
 
   return (
     <group ref={group} position={piece.center}>
-      <ProceduralBrick width={piece.width} depth={piece.depth} height={piece.height} color={piece.color} />
+      <ProceduralBrick position-y={-halfHeight} width={piece.width} depth={piece.depth} height={piece.height} color={piece.color} />
     </group>
   );
 }

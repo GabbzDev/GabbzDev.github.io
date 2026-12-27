@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { ThreeElements } from '@react-three/fiber';
 import { AdditiveBlending, DataTexture, LinearFilter, MathUtils } from 'three';
 import type { Group, MeshStandardMaterial, PointLight, SpriteMaterial } from 'three';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+import { prefersReducedMotion, snapImpact, useStopMotionFrame } from '../animation/stopMotion';
 import { Cylinder, GRAPHITE, Rod, STEEL } from '../modules/moduleParts';
 
 function makeHalo() {
@@ -32,8 +33,8 @@ export function LegoLightFixture({ variant, power = 0, ...placement }: Props) {
   const glow = useRef<SpriteMaterial>(null!);
   const light = useRef<PointLight>(null);
   const activation = useRef(usePortfolioStore.getState().theme === 'dark' ? 1 : 0);
-  const [reduceMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const elapsed = useRef(activation.current === 1 ? 0.15 : 0);
+  const pose = useRef({ target: activation.current, scale: activation.current, from: activation.current, time: Infinity });
   const stud = variant === 'stud';
   const desk = variant === 'desk';
 
@@ -42,14 +43,30 @@ export function LegoLightFixture({ variant, power = 0, ...placement }: Props) {
     elapsed.current = night ? elapsed.current + delta : 0;
     const t = elapsed.current;
     activation.current = MathUtils.damp(activation.current, night ? 1 : 0, 12, delta);
-    const bounce = reduceMotion ? 0 : Math.sin(t * 24) * Math.exp(-9 * t) * 0.32;
-    body.current.scale.y = stud || reduceMotion ? 1 : 0.68 + 0.32 * (activation.current + bounce);
-    const ignition = 1 - (reduceMotion ? 0 : Math.max(0, 1 - t / 0.15) * (1 - Math.cos(t * 125)) * 0.18);
+    const ignition = 1 - (prefersReducedMotion() ? 0 : Math.max(0, 1 - t / 0.15) * (1 - Math.cos(t * 125)) * 0.18);
     const brightness = activation.current * ignition;
     lens.current.emissiveIntensity = brightness * 1.85;
     glow.current.opacity = brightness * 0.4;
     glow.current.visible = brightness > 0.002;
     if (light.current) light.current.intensity = power * brightness;
+  });
+
+  useStopMotionFrame((_, delta, reduced) => {
+    if (stud || reduced) {
+      body.current.scale.y = 1;
+      return;
+    }
+    const target = usePortfolioStore.getState().theme === 'dark' ? 1 : 0;
+    const motion = pose.current;
+    if (motion.target !== target) {
+      motion.from = motion.scale;
+      motion.target = target;
+      motion.time = 0;
+    } else {
+      motion.time += delta;
+    }
+    motion.scale = target + snapImpact(motion.time, 0, motion.from - target, 0.24, target * 0.19);
+    body.current.scale.y = 0.68 + motion.scale * 0.32;
   });
 
   return (

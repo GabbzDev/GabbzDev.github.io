@@ -1,5 +1,5 @@
 import { LegoLightFixture } from '../primitives/LegoLightFixture';
-import { useFrame } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import { useRef } from 'react';
 import type { Group, Mesh } from 'three';
 import type { Vec3Tuple } from '../../data/projects';
@@ -56,8 +56,8 @@ export function ExpansionCrane({ position }: { position: Vec3Tuple }) {
   const cable = useRef<Mesh>(null);
   const payload = useRef<Group>(null);
 
-  useFrame(({ clock }) => {
-    const time = clock.elapsedTime;
+  useStopMotionFrame((sample, _, reduced) => {
+    const time = reduced ? 0 : sample;
     if (turntable.current) turntable.current.rotation.y = REST_YAW + Math.sin(time * 0.42) * 0.3;
     if (trolley.current) trolley.current.position.x = 1.28 + Math.sin(time * 0.37 + 1) * 0.16;
     const length = 0.34 + Math.sin(time * 0.8) * 0.07;

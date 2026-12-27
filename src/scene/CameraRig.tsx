@@ -17,7 +17,12 @@ const KEYFRAMES: Record<PortfolioStep, { position: Vector3; target: Vector3; rad
   3: { position: new Vector3(2.7, 5.5, 9.2), target: new Vector3(...HUB_OVERVIEW_FRAME.center), radius: HUB_OVERVIEW_FRAME.radius },
   4: { position: new Vector3(3.3, 5.6, 8.8), target: new Vector3(...FAREWELL_FRAME.center), radius: FAREWELL_FRAME.radius },
 };
-const PROJECTS_BY_ID = new Map(PROJECTS.map((project) => [project.id, project]));
+const PROJECT_FRAMES = new Map(PROJECTS.map((project) => [project.id, {
+  project,
+  layout: getModuleLayout(project.id),
+  extraction: getExtraction(project),
+  explodeOffset: getExplodeOffset(project),
+}]));
 
 export const INITIAL_CAMERA_POSITION = KEYFRAMES[1].position.toArray();
 
@@ -35,8 +40,8 @@ function setCameraFrame(
 ) {
   const { activeStep: step, isExploded: exploded } = state;
   const keyframe = KEYFRAMES[step];
-  const project = step === 3 && state.selectedProjectId
-    ? PROJECTS_BY_ID.get(state.selectedProjectId)
+  const projectFrame = step === 3 && state.selectedProjectId
+    ? PROJECT_FRAMES.get(state.selectedProjectId)
     : undefined;
   position.copy(keyframe.position).sub(keyframe.target);
   target.copy(keyframe.target);
@@ -47,11 +52,11 @@ function setCameraFrame(
       target.set(...HUB_EXPLODED_FRAME.center);
       radius = HUB_EXPLODED_FRAME.radius;
     }
-    if (project) {
-      const layout = getModuleLayout(project.id);
+    if (projectFrame) {
+      const { project, layout, extraction, explodeOffset } = projectFrame;
       target.set(...project.gridSlot).add(offset.set(...layout.frameCenter));
-      target.add(offset.set(...getExtraction(project)));
-      if (exploded) target.add(offset.set(...getExplodeOffset(project)));
+      target.add(offset.set(...extraction));
+      if (exploded) target.add(offset.set(...explodeOffset));
       target.y += HUB_BASE_Y;
       position.set(...project.focusOffset);
       position.y = Math.max(1.35, position.y);

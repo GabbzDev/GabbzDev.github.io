@@ -1,4 +1,5 @@
 import { useFrame } from '@react-three/fiber';
+import { useStopMotionFrame } from '../animation/stopMotion';
 import { useRef } from 'react';
 import { AdditiveBlending, MathUtils } from 'three';
 import type { Group, Mesh, MeshStandardMaterial } from 'three';
@@ -87,10 +88,10 @@ function ServerRack({ position }: { position: Vec3Tuple }) {
 function VaultDoor({ position }: { position: Vec3Tuple }) {
   const wheel = useRef<Group>(null);
 
-  useFrame(({ clock }) => {
-    if (!wheel.current) return;
+  useStopMotionFrame((time, _, reduced) => {
+    if (!wheel.current || reduced) return;
     // The handle ticks a quarter turn every few seconds, like a combination dial.
-    const cycle = clock.elapsedTime / 3.6;
+    const cycle = time / 3.6;
     const turn = Math.floor(cycle) + MathUtils.smootherstep(cycle % 1, 0.72, 1);
     wheel.current.rotation.z = -turn * (Math.PI / 2);
   });
@@ -143,8 +144,8 @@ function VaultDoor({ position }: { position: Vec3Tuple }) {
 function UsbPlug({ position }: { position: Vec3Tuple }) {
   const plug = useRef<Group>(null);
 
-  useFrame(({ clock }) => {
-    if (plug.current) plug.current.position.z = Math.sin(clock.elapsedTime * 1.1) * 0.03;
+  useStopMotionFrame((time, _, reduced) => {
+    if (plug.current) plug.current.position.z = reduced ? 0 : Math.sin(time * 1.1) * 0.03;
   });
 
   return (
@@ -186,8 +187,8 @@ function MiniPenguin({ position }: { position: Vec3Tuple }) {
   const head = useRef<Group>(null);
   const flippers = [useRef<Group>(null), useRef<Group>(null)];
 
-  useFrame(({ clock }) => {
-    const time = clock.elapsedTime;
+  useStopMotionFrame((sample, _, reduced) => {
+    const time = reduced ? 0 : sample;
     if (root.current) {
       root.current.rotation.y = -0.35 + Math.sin(time * 0.8) * 0.28;
       root.current.rotation.z = Math.sin(time * 3.1) * 0.035;
@@ -197,12 +198,13 @@ function MiniPenguin({ position }: { position: Vec3Tuple }) {
       head.current.rotation.z = Math.sin(time * 1.6 + 1.2) * 0.08;
       head.current.rotation.x = Math.sin(time * 2.3) * 0.04;
     }
-    flippers.forEach((flipper, index) => {
+    for (let index = 0; index < flippers.length; index++) {
+      const flipper = flippers[index];
       if (flipper.current) {
         const side = index === 0 ? -1 : 1;
         flipper.current.rotation.z = side * (0.28 + Math.max(0, Math.sin(time * 3.1 + index * Math.PI)) * 0.34);
       }
-    });
+    }
   });
 
   return (
