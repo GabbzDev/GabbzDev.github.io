@@ -1,0 +1,188 @@
+import { RoundedBox, Text } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
+import { Suspense, useRef } from 'react';
+import { MathUtils } from 'three';
+import type { Group } from 'three';
+import { STACK_LAYERS } from '../../data/stack';
+import type { StackLayer } from '../../data/stack';
+import { usePortfolioStore } from '../../store/usePortfolioStore';
+import { ProceduralBrick } from '../primitives/ProceduralBrick';
+import { ProceduralMinifig } from '../primitives/ProceduralMinifig';
+import { ABS_FINISH, BRICK_HEIGHT, PLATE_HEIGHT, STUD_PITCH } from '../primitives/legoMetrics';
+import { snapOffset, useAssemblyTime } from './assemblyMotion';
+
+const LAYERS = [...STACK_LAYERS].sort((first, second) => second.orderFromTop - first.orderFromTop);
+const WIDTH = 7;
+const DEPTH = 4;
+const LAYER_HEIGHT = BRICK_HEIGHT + PLATE_HEIGHT;
+const TOWER_X = -0.8;
+const FRONT = DEPTH * STUD_PITCH / 2;
+const STEEL = '#818a98';
+const DARK_STEEL = '#657180';
+
+function LayerLabels({ layer }: { layer: StackLayer }) {
+  const ink = layer.id === 'languages' ? '#30240a' : '#fff';
+  const technologies = layer.items.join(' · ');
+  return (
+    <group position={[0, 0, FRONT + 0.025]}>
+      <Text
+        position-y={0.738}
+        fontSize={0.31}
+        fontWeight={700}
+        outlineWidth="2%"
+        outlineColor={ink}
+        color={ink}
+        anchorX="center"
+        anchorY="middle"
+        maxWidth={4.54}
+        textAlign="center"
+        sdfGlyphSize={64}
+      >
+        {layer.title}
+      </Text>
+      <Text
+        position-y={0.37}
+        fontSize={0.189}
+        lineHeight={1.12}
+        color={ink}
+        anchorX="center"
+        anchorY="middle"
+        maxWidth={4.46}
+        textAlign="center"
+        sdfGlyphSize={64}
+      >
+        {technologies}
+      </Text>
+    </group>
+  );
+}
+
+function TowerLayer({
+  layer, index, clock,
+}: {
+  layer: StackLayer;
+  index: number;
+  clock: ReturnType<typeof useAssemblyTime>;
+}) {
+  const group = useRef<Group>(null);
+  const separation = useRef(0);
+  const rest = PLATE_HEIGHT + index * LAYER_HEIGHT;
+  const drop = 1.48 + index * 0.19;
+
+  useFrame((_, delta) => {
+    if (!group.current) return;
+    const exploded = usePortfolioStore.getState().isExploded;
+    separation.current = MathUtils.damp(separation.current, exploded ? 1 : 0, 7, delta);
+    group.current.position.y = rest + separation.current * index * 0.68
+      + snapOffset(clock.current, 0.05 + index * 0.29, drop, 0.36, 0.18);
+  });
+
+  return (
+    <group ref={group} position={[TOWER_X, rest + drop, 0]}>
+      <ProceduralBrick width={WIDTH} depth={DEPTH} height={LAYER_HEIGHT} color={layer.hex} />
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <ProceduralBrick
+            width={2}
+            depth={1}
+            height={PLATE_HEIGHT}
+            position={[side * (WIDTH * STUD_PITCH / 2 - 0.015), 0.63, -0.23]}
+            rotation-z={-side * Math.PI / 2}
+            scale={0.49}
+            color={layer.hex}
+          />
+          <ProceduralBrick
+            width={1}
+            depth={1}
+            height={PLATE_HEIGHT}
+            position={[side * 2.52, 0.61, FRONT - 0.012]}
+            rotation-x={Math.PI / 2}
+            scale={0.31}
+            color={layer.hex}
+          />
+        </group>
+      ))}
+      <Suspense fallback={null}>
+        <LayerLabels layer={layer} />
+      </Suspense>
+    </group>
+  );
+}
+
+function Scaffold() {
+  const platform = PLATE_HEIGHT * 7;
+  return (
+    <group position-x={3.2}>
+      {[-0.4, 0.4].map((x) => (
+        <group key={x}>
+          {[-0.8, 0.8].map((z) => (
+            <group key={z} position={[x, PLATE_HEIGHT, z]}>
+              <ProceduralBrick width={1} depth={1} height={PLATE_HEIGHT} scale={0.55} color={DARK_STEEL} />
+              <RoundedBox args={[0.13, platform - PLATE_HEIGHT, 0.13]} position-y={(platform - PLATE_HEIGHT) / 2} radius={0.025} castShadow receiveShadow>
+                <meshPhysicalMaterial color={STEEL} {...ABS_FINISH} />
+              </RoundedBox>
+            </group>
+          ))}
+          <RoundedBox args={[0.11, 1.87, 0.11]} position={[x, 1.28, 0]} rotation-x={0.7} radius={0.02} castShadow>
+            <meshPhysicalMaterial color={STEEL} {...ABS_FINISH} />
+          </RoundedBox>
+          <RoundedBox args={[0.13, 0.13, 1.72]} position={[x, 1.18, 0]} radius={0.023} castShadow>
+            <meshPhysicalMaterial color={DARK_STEEL} {...ABS_FINISH} />
+          </RoundedBox>
+        </group>
+      ))}
+      <ProceduralBrick
+        width={2}
+        depth={3}
+        height={PLATE_HEIGHT}
+        position-y={platform}
+        color="#9da7b4"
+      />
+      <ProceduralMinifig
+        pose="standing"
+        position={[0, platform + PLATE_HEIGHT, 0]}
+        rotation-y={-0.42}
+        scale={0.72}
+        heldPiece={<ProceduralBrick width={1} depth={1} height={PLATE_HEIGHT} scale={0.43} color="#f5c518" />}
+      />
+
+      <group position={[0, PLATE_HEIGHT, 1.08]}>
+        {[-0.27, 0.27].map((x) => (
+          <RoundedBox
+            key={x}
+            args={[0.105, platform, 0.105]}
+            position={[x, platform / 2, 0]}
+            radius={0.02}
+            castShadow
+          >
+            <meshPhysicalMaterial color={DARK_STEEL} {...ABS_FINISH} />
+          </RoundedBox>
+        ))}
+        {Array.from({ length: 6 }, (_, index) => (
+          <RoundedBox
+            key={index}
+            args={[0.55, 0.09, 0.105]}
+            position-y={0.24 + index * 0.34}
+            radius={0.024}
+            castShadow
+          >
+            <meshPhysicalMaterial color="#bdc5ce" {...ABS_FINISH} />
+          </RoundedBox>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+export function StackTowerScene() {
+  const assembly = useAssemblyTime(2);
+  return (
+    <>
+      <ProceduralBrick width={11} depth={6} height={PLATE_HEIGHT} color="#cbd1d8" />
+      <Scaffold />
+      {LAYERS.map((layer, index) => (
+        <TowerLayer key={layer.id} layer={layer} index={index} clock={assembly} />
+      ))}
+    </>
+  );
+}
