@@ -1,10 +1,12 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { BoxGeometry, EdgesGeometry } from 'three';
 import type { Group, LineBasicMaterial } from 'three';
 import { ProceduralBrick } from '../primitives/ProceduralBrick';
 import { BRICK_HEIGHT, PLATE_HEIGHT, STUD_PITCH } from '../primitives/legoMetrics';
+import { ExpansionCrane } from './ExpansionCrane';
 import { useModuleMotion } from './ModuleShell';
+import { getModuleLayout } from './moduleLayout';
 import type { ModuleProps } from './moduleLayout';
 import { LEGO_YELLOW, Part } from './moduleParts';
 
@@ -24,11 +26,13 @@ function GhostSlot({ color }: { color: string }) {
     return geometry;
   }, []);
 
+  useEffect(() => () => edges.dispose(), [edges]);
+
   useFrame(({ clock }) => {
     const time = clock.elapsedTime;
     if (outline.current) outline.current.opacity = (0.5 + 0.35 * Math.sin(time * 2.1)) * (1 - 0.5 * motion.dim);
     if (marker.current) {
-      marker.current.position.y = GHOST_HEIGHT + 0.62 + Math.sin(time * 1.5) * 0.07;
+      marker.current.position.y = 0.26 + Math.sin(time * 1.5) * 0.04;
       marker.current.rotation.y = time * 0.9;
     }
   });
@@ -49,7 +53,7 @@ function GhostSlot({ color }: { color: string }) {
           radius={0.02}
         />
       )))}
-      <group ref={marker}>
+      <group ref={marker} position-z={1.05}>
         <Part size={[0.42, 0.11, 0.11]} color={LEGO_YELLOW} radius={0.03} />
         <Part size={[0.11, 0.42, 0.11]} color={LEGO_YELLOW} radius={0.03} />
       </group>
@@ -59,8 +63,9 @@ function GhostSlot({ color }: { color: string }) {
 
 export function ExpansionSlotModule({ project }: ModuleProps) {
   return (
-    <group>
+    <group position-y={getModuleLayout(project.id).bottomY}>
       <GhostSlot color={project.color} />
+      <ExpansionCrane position={[-0.55, 0, -1.25]} />
     </group>
   );
 }

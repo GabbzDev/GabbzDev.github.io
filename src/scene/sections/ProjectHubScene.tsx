@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 import type { Group } from 'three';
 import type { ThreeElements } from '@react-three/fiber';
 import { PROJECTS } from '../../data/projects';
+import type { PortfolioState } from '../../store/usePortfolioStore';
 import { AutoCutModule } from '../modules/AutoCutModule';
 import { ExpansionSlotModule } from '../modules/ExpansionSlotModule';
 import { ModuleShell } from '../modules/ModuleShell';
@@ -22,6 +23,10 @@ const MODULE_BUILDERS: Record<string, ComponentType<ModuleProps>> = {
   'expansion-slot': ExpansionSlotModule,
 };
 
+function pauseBaseplate({ activeStep, selectedProjectId, isOrbitEnabled }: PortfolioState) {
+  return activeStep !== 3 || selectedProjectId !== null || isOrbitEnabled;
+}
+
 /** Data-driven fallback so a new entry in `projects.ts` still shows up as a placeholder block. */
 function GenericModule({ project }: ModuleProps) {
   return <ProceduralBrick width={2} depth={2} color={project.color} ghost={project.status === 'coming-soon'} />;
@@ -39,7 +44,7 @@ export function ProjectHubScene(props: ThreeElements['group']) {
   return (
     <group {...props} position-y={HUB_BASE_Y}>
       <group ref={baseplate} position-y={-2.2}>
-        <RoundBaseplate outerRadius={4.1} upperRadius={3.55} studRadius={3.3} />
+        <RoundBaseplate outerRadius={4.1} upperRadius={3.55} studRadius={3.3} pauseWhen={pauseBaseplate} />
       </group>
       {PROJECTS.map((project, order) => {
         const Module = MODULE_BUILDERS[project.id] ?? GenericModule;
