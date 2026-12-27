@@ -1,3 +1,4 @@
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { ThreeElements } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
@@ -37,6 +38,7 @@ function Desk() {
       ))}
       <Part size={[2.26, 0.18, 1.32]} position-y={1.01} color="#e5e7eb" />
       <Part size={[2.21, 0.045, 0.045]} position={[0, 0.97, 0.669]} color={LEGO_YELLOW} />
+      <LegoLightFixture variant="desk" position={[0.88, 1.1, -0.44]} scale={0.65} rotation-y={-1.55} power={8} />
       <group position={[-0.2, 1.1, -0.32]} rotation-y={0.18}>
         <Part size={[0.58, 0.073, 0.38]} position-y={0.037} color={GRAPHITE} />
         <Part size={[0.16, 0.42, 0.14]} position-y={0.2} color={GRAPHITE} />
@@ -159,6 +161,9 @@ export function TimelineScene(props: ThreeElements['group']) {
           spinSpeed={0} lowerColor="#687483" />
         <Desk />
         <ContactPlacard />
+        {[-1, 0, 1].map((x) => (
+          <LegoLightFixture key={x} variant="stud" position={[x, 0, Math.sqrt(2.48 ** 2 - x ** 2)]} />
+        ))}
         <ProceduralBrick width={1} depth={1} height={0.16} flatTop color="#1e64c8" position={[1.1, 0, 0.8]} />
         <ProceduralMinifig pose="waving" position={[1.1, 0.16, 0.8]} rotation-y={0.24} />
         {EXPERIENCES.map((experience) => {

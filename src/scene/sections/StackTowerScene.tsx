@@ -1,3 +1,4 @@
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { RoundedBox, Text } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Suspense, useRef } from 'react';
@@ -183,6 +184,8 @@ export function StackTowerScene() {
     <>
       <ProceduralBrick width={11} depth={6} height={PLATE_HEIGHT} color="#cbd1d8" />
       <Scaffold />
+      <LegoLightFixture variant="flood" position={[3.55, PLATE_HEIGHT * 8, 0.86]} power={12} />
+      <LegoLightFixture variant="flood" position={[-3.74, PLATE_HEIGHT, 1.74]} rotation-y={2.8} power={17} />
       {LAYERS.map((layer, index) => (
         <TowerLayer key={layer.id} layer={layer} index={index} clock={assembly} />
       ))}

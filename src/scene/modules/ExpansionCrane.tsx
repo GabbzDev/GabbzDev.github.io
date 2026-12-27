@@ -1,3 +1,4 @@
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { Group, Mesh } from 'three';
@@ -105,6 +106,7 @@ export function ExpansionCrane({ position }: { position: Vec3Tuple }) {
             <Part size={[COUNTER_LENGTH, 0.05, 0.16]} color={LEGO_YELLOW} position={[-COUNTER_LENGTH / 2, JIB_TOP - 0.1, 0]} radius={0.015} />
             <ProceduralBrick position={[-0.42, JIB_TOP - 0.07, 0]} width={2} depth={1} height={0.64} scale={0.34} color="#6b7280" />
             <Rod from={[0, JIB_TOP, 0]} to={PEAK} radius={0.025} color={LEGO_YELLOW} />
+            <LegoLightFixture variant="stud" position={PEAK} scale={0.72} />
             <Rod from={PEAK} to={JIB_TIP} radius={0.007} color={STEEL} />
             <Rod from={PEAK} to={COUNTER_TIP} radius={0.007} color={STEEL} />
             <Part size={[0.05, 0.05, 0.05]} color={CHARCOAL} position={PEAK} radius={0.01} />

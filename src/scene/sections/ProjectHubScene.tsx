@@ -1,3 +1,4 @@
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { ComponentType, ReactNode } from 'react';
@@ -51,6 +52,8 @@ export function ProjectHubScene(props: ThreeElements['group']) {
   return (
     <group {...props} position-y={HUB_BASE_Y}>
       <group ref={baseplate} position-y={-2.2}>
+        <LegoLightFixture variant="flood" position={[2.65, 0, 1.85]} rotation-y={-0.6} power={13} />
+        <LegoLightFixture variant="flood" position={[-2.82, 0, 1.65]} rotation-y={2.65} power={13} />
         <RoundBaseplate outerRadius={4.1} upperRadius={3.55} studRadius={3.3} pauseWhen={pauseBaseplate} />
       </group>
       {PROJECTS.map((project, order) => {

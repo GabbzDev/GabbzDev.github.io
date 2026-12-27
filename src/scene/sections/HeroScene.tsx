@@ -1,9 +1,10 @@
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { MathUtils, Matrix4, Vector2 } from 'three';
-import type { Group, InstancedMesh, Texture } from 'three';
+import type { Group, InstancedMesh, MeshBasicMaterial, Texture } from 'three';
 import type { Vec3Tuple } from '../../data/projects';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { HERO_DESK_MODEL_PATH } from '../models/registry';
@@ -137,6 +138,11 @@ function SwivelChair() {
 }
 
 function Monitor({ image, yaw }: { image: Texture; yaw: number }) {
+  const display = useRef<MeshBasicMaterial>(null!);
+  useFrame((_, delta) => {
+    const brightness = usePortfolioStore.getState().theme === 'dark' ? 1.24 : 1;
+    display.current.color.setScalar(MathUtils.damp(display.current.color.r, brightness, 10, delta));
+  });
   return (
     <group rotation-y={yaw}>
       <ProceduralBrick width={1} depth={1} height={0.13} color={CHARCOAL} flatTop />
@@ -153,7 +159,7 @@ function Monitor({ image, yaw }: { image: Texture; yaw: number }) {
         </RoundedBox>
         <mesh position={[0, 0.018, 0.098]}>
           <planeGeometry args={[2.1, 2.1 * 9 / 16]} />
-          <meshBasicMaterial map={image} toneMapped={false} />
+          <meshBasicMaterial ref={display} map={image} toneMapped={false} />
         </mesh>
         <mesh position={[0.98, -0.622, 0.099]}>
           <circleGeometry args={[0.018, 14]} />
@@ -275,6 +281,9 @@ export function HeroScene() {
           </>
         )}
       />
+      <AssemblyPart clock={assembly} at={[2.81, SURFACE_Y, -0.48]} spread={[0, 0.6, -0.55]} delay={0.18} drop={1.16}>
+        <LegoLightFixture variant="desk" rotation-y={Math.PI} power={13} />
+      </AssemblyPart>
       <AssemblyPart clock={assembly} at={[-1.29, SURFACE_Y, -1.07]} spread={[-1.15, 0.88, -0.62]} delay={0.32} drop={1.33}>
         <Monitor image={terminal} yaw={0.2} />
       </AssemblyPart>

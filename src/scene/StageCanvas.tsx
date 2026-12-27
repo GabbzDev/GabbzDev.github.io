@@ -87,6 +87,72 @@ function SceneReadiness() {
   return null;
 }
 
+const white = new THREE.Color('#ffffff');
+const midnight = new THREE.Color('#09111f');
+const nightSrgb = midnight.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+const sky = new THREE.Color('#142442');
+const dayGround = new THREE.Color('#dde3ee');
+const ground = new THREE.Color('#070d18');
+const moon = new THREE.Color('#5b8cff');
+const contact = new THREE.Color('#020612');
+
+function StudioLights() {
+  const hemi = useRef<THREE.HemisphereLight>(null!);
+  const ambient = useRef<THREE.AmbientLight>(null!);
+  const key = useRef<THREE.DirectionalLight>(null!);
+  const fill = useRef<THREE.DirectionalLight>(null!);
+  const shadows = useRef<THREE.Group>(null!);
+  const background = useRef<THREE.Color>(null!);
+  const blend = useRef(usePortfolioStore.getState().theme === 'dark' ? 1 : 0);
+
+  useFrame(({ scene }, delta) => {
+    const target = usePortfolioStore.getState().theme === 'dark' ? 1 : 0;
+    const t = THREE.MathUtils.damp(blend.current, target, 10, delta);
+    blend.current = Math.abs(t - target) < 0.001 ? target : t;
+    const mix = blend.current;
+    // Blend the backdrop in display space so the DOM and canvas fade together.
+    background.current.setRGB(
+      THREE.MathUtils.lerp(1, nightSrgb.r, mix),
+      THREE.MathUtils.lerp(1, nightSrgb.g, mix),
+      THREE.MathUtils.lerp(1, nightSrgb.b, mix), THREE.SRGBColorSpace);
+    hemi.current.color.lerpColors(white, sky, mix);
+    hemi.current.intensity = THREE.MathUtils.lerp(1.2, 1.05, mix);
+    hemi.current.groundColor.lerpColors(dayGround, ground, mix);
+    ambient.current.color.lerpColors(white, sky, mix);
+    ambient.current.intensity = THREE.MathUtils.lerp(0.03, 0.48, mix);
+    key.current.color.lerpColors(white, moon, mix);
+    key.current.intensity = THREE.MathUtils.lerp(2.15, 0.88, mix);
+    fill.current.intensity = THREE.MathUtils.lerp(0.75, 0.25, mix);
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.65, 0.28, mix);
+    const plane = shadows.current.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+    plane.material.color.lerpColors(white, contact, mix);
+    plane.material.opacity = THREE.MathUtils.lerp(0.34, 0.48, mix);
+  });
+
+  return (
+    <>
+      <color ref={background} attach="background" args={['#ffffff']} />
+      <ambientLight ref={ambient} />
+      <hemisphereLight ref={hemi} args={['#ffffff', '#dde3ee', 1.2]} />
+      <directionalLight ref={key}
+        position={[-4.5, 8, 5.5]}
+        intensity={2.15}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-7}
+        shadow-camera-right={7}
+        shadow-camera-top={7}
+        shadow-camera-bottom={-7}
+        shadow-normalBias={0.025}
+        shadow-bias={-0.00018}
+      />
+      <directionalLight ref={fill} position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
+      <ContactShadows ref={shadows} position={[0, -0.01, 0]} color="#020612"
+        opacity={0.34} scale={18} blur={2.2} far={6} />
+    </>
+  );
+}
+
 function StageContent() {
   const orbit = usePortfolioStore((state) => state.isOrbitEnabled);
 
@@ -109,20 +175,7 @@ function StageContent() {
             <Lightformer position={[4, 4, -4]} target={[0, 0, 0]} scale={5} intensity={1} />
           </Environment>
 
-          <hemisphereLight args={['#ffffff', '#dde3ee', 1.2]} />
-          <directionalLight
-            position={[-4.5, 8, 5.5]}
-            intensity={2.15}
-            castShadow
-            shadow-mapSize={[2048, 2048]}
-            shadow-camera-left={-7}
-            shadow-camera-right={7}
-            shadow-camera-top={7}
-            shadow-camera-bottom={-7}
-            shadow-normalBias={0.025}
-            shadow-bias={-0.00018}
-          />
-          <directionalLight position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
+          <StudioLights />
 
           <CameraRig />
           <StageSection step={1}><HeroScene /></StageSection>
@@ -130,7 +183,6 @@ function StageContent() {
           <StageSection step={3}><ProjectHubScene /></StageSection>
           <StageSection step={4}><TimelineScene /></StageSection>
 
-          <ContactShadows position={[0, -0.01, 0]} opacity={0.34} scale={18} blur={2.2} far={6} />
           <SceneReadiness />
         </Suspense>
       </Canvas>

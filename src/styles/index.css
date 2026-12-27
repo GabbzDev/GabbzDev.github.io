@@ -24,6 +24,45 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --panel: #fff;
+  --active-wash: #fff7d6;
+  --active-edge: #f0d275;
+  --on-accent: #111827;
+  --language-panel: #1f2937;
+  --language-ink: #d1d5db;
+  --success-edge: #bbf7d0;
+  --success-panel: #f0fdf4;
+  --success-ink: #14532d;
+  --accent-stud: #f8cd31;
+  --accent-highlight: #ffdf6a;
+  --accent-edge: #d7a909;
+  --accent-shadow: #bf9508;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --surface: #09111f;
+  --panel: #101b30;
+  --surface-subtle: #172542;
+  --language-panel: var(--panel);
+  --language-ink: var(--ink-secondary);
+  --success-edge: var(--border-subtle);
+  --success-panel: var(--surface-subtle);
+  --success-ink: var(--ink-primary);
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #94a3b8;
+  --border-subtle: #223557;
+  --lego-yellow: #ff7a1a;
+  --lego-yellow-hover: #ff9240;
+  --accent-stud: #ff9240;
+  --accent-highlight: #ffb366;
+  --accent-edge: #d3681b;
+  --accent-shadow: #924310;
+  --active-wash: #172542;
+  --active-edge: var(--lego-yellow);
+}
+
 @theme inline {
   --color-lego-yellow: var(--lego-yellow);
   --color-lego-yellow-hover: var(--lego-yellow-hover);
@@ -33,6 +72,17 @@
   --color-lego-baseplate: var(--lego-baseplate);
   --color-ink-primary: var(--ink-primary);
   --color-ink-secondary: var(--ink-secondary);
+  --color-language-panel: var(--language-panel);
+  --color-language-ink: var(--language-ink);
+  --color-success-panel: var(--success-panel);
+  --color-success-edge: var(--success-edge);
+  --color-success-ink: var(--success-ink);
+  --color-panel: var(--panel);
+  --color-on-accent: var(--on-accent);
+  --color-active-wash: var(--active-wash);
+  --color-active-edge: var(--active-edge);
+  --color-accent-edge: var(--accent-edge);
+  --color-accent-stud: var(--accent-stud);
   --color-surface: var(--surface);
   --color-surface-subtle: var(--surface-subtle);
   --color-border-subtle: var(--border-subtle);
@@ -91,8 +141,18 @@
 
 @layer components {
   .studio-stage {
-    background: radial-gradient(circle at 50% 52%, #FFFFFF 0%, #F8FAFC 72%, #F1F5F9 100%);
+    background-color: var(--surface);
   }
+
+  .studio-stage::before {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 52%, #fff 0%, #f8fafc 72%, #f1f5f9 100%);
+    content: '';
+    opacity: 1;
+  }
+
+  .dark .studio-stage::before { opacity: 0; }
 
   .stage-art {
     visibility: hidden;
@@ -134,7 +194,7 @@
   }
 
   .studio-card {
-    @apply pointer-events-auto min-w-0 rounded-2xl border border-gray-200/80 bg-white/90 p-5 backdrop-blur-md sm:p-6;
+    @apply pointer-events-auto min-w-0 rounded-2xl border border-border-subtle/80 bg-panel/90 p-5 backdrop-blur-md sm:p-6;
     box-shadow: 0 14px 40px -14px rgb(17 24 39 / 9%);
   }
 
@@ -151,7 +211,7 @@
   }
 
   .tech-tag {
-    @apply border-l border-gray-300 pl-2 font-mono text-[11px] leading-snug text-ink-secondary;
+    @apply border-l border-border-subtle pl-2 font-mono text-[11px] leading-snug text-ink-secondary;
   }
 
   .nav-link[aria-current="location"] {
@@ -182,4 +242,50 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scroll-cue-wheel { animation: none; }
+}
+
+.theme-switch { box-shadow: 0 2px 0 var(--border-subtle); cursor: pointer; }
+.theme-switch:active { transform: translateY(2px); }
+.dark .theme-switch:hover,
+.dark .studio-card summary:hover,
+.dark .studio-card details[open] > summary { background-color: var(--surface-subtle); }
+.dark .theme-switch, .dark .nav-link[aria-current="location"] { color: var(--lego-yellow); }
+.dark :focus-visible { outline-color: var(--accent-highlight); }
+.dark :is(input, textarea) { border-color: #637693; }
+.dark .studio-card { box-shadow: 0 14px 40px -14px rgb(3 9 21 / 38%); }
+.dark #mobile-navigation [aria-current="location"] { color: var(--lego-yellow); }
+
+:where(html, body, .studio-stage, .studio-card, header, nav, main, a, button, input, textarea,
+       h1, h2, h3, h4, h5, h6, summary, [class*="text-ink-"], [class*="text-on-accent"],
+       [class*="bg-"], [class*="border-"]):not(.stage-art, .transition-none, .transition-transform, .studio-preloader),
+.nav-link::after, .studio-card ul > li, .studio-card :is(input, textarea)::placeholder {
+  transition-property: color, background-color, border-color, box-shadow;
+  transition-duration: 500ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.studio-stage::before {
+  transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-pulse {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  width: 256px;
+  will-change: transform, opacity;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 58%, rgb(189 216 255 / 16%) 84%, transparent);
+  animation: studio-theme-wave 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.theme-pulse[data-direction="dark"] {
+  background: radial-gradient(closest-side, transparent 58%, rgb(255 160 83 / 14%) 84%, transparent);
+}
+@keyframes studio-theme-wave {
+  from { transform: translate(-50%, -50%) scale(0.02); opacity: 1; }
+  to { transform: translate(-50%, -50%) scale(9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-pulse { animation-duration: 1ms; opacity: 0; }
 }

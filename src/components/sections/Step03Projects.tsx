@@ -69,7 +69,7 @@ export function Step03Projects() {
               ))}
             </ul>
             {localizedProject && (
-              <dl className="mt-4 grid gap-2 border-t border-gray-100 pt-4 text-xs">
+              <dl className="mt-4 grid gap-2 border-t border-border-subtle pt-4 text-xs">
                 {localizedProject.metrics.map(({ label, value }) => (
                   <div key={label} className="grid grid-cols-[auto_1fr] gap-x-3">
                     <dt className="font-semibold">{label}</dt>
@@ -88,7 +88,7 @@ export function Step03Projects() {
                   <button
                     type="button"
                     aria-pressed={selectedId === module.id}
-                    className={'group flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left text-sm leading-snug hover:bg-slate-50 aria-pressed:border-[#F0D275] aria-pressed:bg-[#FFF7D6] ' + (hoveredId === module.id ? 'bg-slate-50' : '')}
+                    className={'group flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left text-sm leading-snug hover:bg-surface-subtle aria-pressed:border-active-edge aria-pressed:bg-active-wash ' + (hoveredId === module.id ? 'bg-surface-subtle' : '')}
                     onClick={() => selectProject(selectedId === module.id ? null : module.id)}
                     onPointerEnter={(event) => {
                       if (event.pointerType !== 'touch') setHoveredProject(module.id);
@@ -101,7 +101,7 @@ export function Step03Projects() {
                     <span className="font-semibold">
                       {step3.moduleLabels[module.id] ?? step3.projects[module.id]?.title ?? module.title}
                     </span>
-                    <ArrowUpRight size={13} aria-hidden="true" className="ml-auto shrink-0 text-gray-500" />
+                    <ArrowUpRight size={13} aria-hidden="true" className="ml-auto shrink-0 text-ink-secondary" />
                   </button>
                 </li>
               ))}
