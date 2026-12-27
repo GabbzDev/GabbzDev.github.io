@@ -1,9 +1,10 @@
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { MathUtils, Matrix4, Vector2 } from 'three';
-import type { Group, InstancedMesh, Texture } from 'three';
+import type { Group, InstancedMesh, MeshBasicMaterial, Texture } from 'three';
 import type { Vec3Tuple } from '../../data/projects';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { HERO_DESK_MODEL_PATH } from '../models/registry';
@@ -22,8 +23,8 @@ const GRAPHITE = '#414957';
 const DESK_Y = BRICK_HEIGHT + PLATE_HEIGHT * 2;
 const SURFACE_Y = DESK_Y + PLATE_HEIGHT;
 const SEAT_Y = 1.31;
-const CHAIR_X = -1.8;
-const CHAIR_Z = 1.24;
+const CHAIR_X = -1.92;
+const CHAIR_Z = 1.42;
 const CHAIR_ANGLE = 2.68;
 
 const FLOATERS: { center: Vec3Tuple; color: string; width: number; depth: number; height: number }[] = [
@@ -137,6 +138,11 @@ function SwivelChair() {
 }
 
 function Monitor({ image, yaw }: { image: Texture; yaw: number }) {
+  const display = useRef<MeshBasicMaterial>(null!);
+  useFrame((_, delta) => {
+    const brightness = usePortfolioStore.getState().theme === 'dark' ? 1.24 : 1;
+    display.current.color.setScalar(MathUtils.damp(display.current.color.r, brightness, 10, delta));
+  });
   return (
     <group rotation-y={yaw}>
       <ProceduralBrick width={1} depth={1} height={0.13} color={CHARCOAL} flatTop />
@@ -153,7 +159,7 @@ function Monitor({ image, yaw }: { image: Texture; yaw: number }) {
         </RoundedBox>
         <mesh position={[0, 0.018, 0.098]}>
           <planeGeometry args={[2.1, 2.1 * 9 / 16]} />
-          <meshBasicMaterial map={image} toneMapped={false} />
+          <meshBasicMaterial ref={display} map={image} toneMapped={false} />
         </mesh>
         <mesh position={[0.98, -0.622, 0.099]}>
           <circleGeometry args={[0.018, 14]} />
@@ -275,14 +281,17 @@ export function HeroScene() {
           </>
         )}
       />
+      <AssemblyPart clock={assembly} at={[2.81, SURFACE_Y, -0.48]} spread={[0, 0.6, -0.55]} delay={0.18} drop={1.16}>
+        <LegoLightFixture variant="desk" rotation-y={Math.PI} power={13} />
+      </AssemblyPart>
       <AssemblyPart clock={assembly} at={[-1.29, SURFACE_Y, -1.07]} spread={[-1.15, 0.88, -0.62]} delay={0.32} drop={1.33}>
         <Monitor image={terminal} yaw={0.2} />
       </AssemblyPart>
       <AssemblyPart clock={assembly} at={[1.18, SURFACE_Y, -1.05]} spread={[1.22, 0.93, -0.75]} delay={0.41} drop={1.48}>
         <Monitor image={viewport} yaw={-0.19} />
       </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[-1.6, SURFACE_Y, 0.74]} spread={[-0.27, 0.75, 0.84]} delay={0.46} drop={1.01}>
-        <group rotation-y={-0.46}><Keyboard /></group>
+      <AssemblyPart clock={assembly} at={[-1.35, SURFACE_Y, 0.35]} spread={[-0.27, 0.75, 0.84]} delay={0.46} drop={1.01}>
+        <group rotation-y={-0.46} scale={1}><Keyboard /></group>
       </AssemblyPart>
       <AssemblyPart clock={assembly} at={[0.07, SURFACE_Y, 0.57]} spread={[0.6, 0.54, 0.74]} delay={0.52} drop={0.95}>
         <RoundedBox args={[0.33, 0.13, 0.48]} position-y={0.065} radius={0.058} castShadow>
@@ -293,7 +302,9 @@ export function HeroScene() {
         <Mug />
       </AssemblyPart>
       <AssemblyPart clock={assembly} at={[CHAIR_X, SEAT_Y, CHAIR_Z]} spread={[-1.12, 0.58, 1.39]} delay={0.62} drop={1.1}>
-        <ProceduralMinifig pose="sitting" rotation-y={CHAIR_ANGLE} />
+        <group rotation-y={CHAIR_ANGLE}>
+          <ProceduralMinifig pose="sitting" position={[0, -0.45, -0.06]} />
+        </group>
       </AssemblyPart>
       {FLOATERS.map((piece, index) => <FloatingBrick key={index} piece={piece} index={index} />)}
     </>

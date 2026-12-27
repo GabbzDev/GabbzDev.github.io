@@ -1,4 +1,5 @@
 html:has(.studio-preloader),
+html.lenis.lenis-stopped:has(.studio-preloader),
 body:has(.studio-preloader) {
   overflow: hidden;
 }

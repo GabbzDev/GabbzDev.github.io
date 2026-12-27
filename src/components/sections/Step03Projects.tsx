@@ -3,7 +3,6 @@ import { PROFILE } from '../../data/profile';
 import { PROJECTS } from '../../data/projects';
 import { useTranslations } from '../../i18n/useTranslations';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
-import { InteractivePill } from '../layout/InteractivePill';
 import { LegoButton } from '../layout/LegoButton';
 import { StageControlButton } from '../layout/StageControlButton';
 import { StepBadge } from '../layout/StepBadge';
@@ -39,7 +38,8 @@ export function Step03Projects() {
           <StepBadge step={3} label={step3.badge} />
           <h2 id="projects-title" className="chapter-title mt-4">{step3.title}</h2>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <p className="rounded-full border border-[#F0D275] bg-[#FFF7D6] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider">
+            <p className="editorial-label">
+              <span aria-hidden="true" className="editorial-pin" />
               {counter}
             </p>
             {(localizedProject?.stack ?? project?.stack)?.map((item) => (
@@ -50,7 +50,6 @@ export function Step03Projects() {
 
         <div className="stage-card-grid mt-5 grid gap-5 lg:items-center xl:gap-x-8">
           <div className="flex min-w-0 flex-col items-center lg:col-start-2 lg:row-start-1">
-            <InteractivePill />
             <div data-stage-window className="stage-window w-full" />
             <div className="flex flex-wrap justify-center gap-2 lg:hidden">
               <StageControlButton control="explode" label={common.controls.explodeBuild} />
@@ -70,7 +69,7 @@ export function Step03Projects() {
               ))}
             </ul>
             {localizedProject && (
-              <dl className="mt-4 grid gap-2 border-t border-gray-100 pt-4 text-xs">
+              <dl className="mt-4 grid gap-2 border-t border-border-subtle pt-4 text-xs">
                 {localizedProject.metrics.map(({ label, value }) => (
                   <div key={label} className="grid grid-cols-[auto_1fr] gap-x-3">
                     <dt className="font-semibold">{label}</dt>
@@ -89,7 +88,7 @@ export function Step03Projects() {
                   <button
                     type="button"
                     aria-pressed={selectedId === module.id}
-                    className={'group flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left text-sm leading-snug hover:bg-slate-50 aria-pressed:border-[#F0D275] aria-pressed:bg-[#FFF7D6] ' + (hoveredId === module.id ? 'bg-slate-50' : '')}
+                    className={'group flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left text-sm leading-snug hover:bg-surface-subtle aria-pressed:border-active-edge aria-pressed:bg-active-wash ' + (hoveredId === module.id ? 'bg-surface-subtle' : '')}
                     onClick={() => selectProject(selectedId === module.id ? null : module.id)}
                     onPointerEnter={(event) => {
                       if (event.pointerType !== 'touch') setHoveredProject(module.id);
@@ -102,7 +101,7 @@ export function Step03Projects() {
                     <span className="font-semibold">
                       {step3.moduleLabels[module.id] ?? step3.projects[module.id]?.title ?? module.title}
                     </span>
-                    <ArrowUpRight size={13} aria-hidden="true" className="ml-auto shrink-0 text-gray-500" />
+                    <ArrowUpRight size={13} aria-hidden="true" className="ml-auto shrink-0 text-ink-secondary" />
                   </button>
                 </li>
               ))}
@@ -134,7 +133,8 @@ export function Step03Projects() {
                   </LegoButton>
                 )}
                 {!project?.demoUrl && (project ? (
-                  <span className="rounded-lg border border-dashed border-gray-300 px-3 py-2 text-xs font-semibold text-ink-secondary">
+                  <span className="editorial-label">
+                    <span aria-hidden="true" className="editorial-pin" />
                     {step3.inDevelopment}
                   </span>
                 ) : (

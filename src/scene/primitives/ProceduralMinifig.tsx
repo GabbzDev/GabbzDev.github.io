@@ -60,13 +60,16 @@ export function ProceduralMinifig({ pose = 'standing', heldPiece, ...groupProps 
 
   return (
     <group {...groupProps}>
-      <LegoModelSlot
-        modelPath={MINIFIG_MODEL_PATH}
-        animationName={ACTION_BY_POSE[pose]}
-        fallback={<ProceduralMinifigFallback pose={pose} heldPiece={heldPiece} />}
-      />
+      <group scale={MINIFIG_MODEL_PATH ? 0.75 : 1}>
+        <LegoModelSlot
+          modelPath={MINIFIG_MODEL_PATH}
+          animationName={ACTION_BY_POSE[pose]}
+          fallback={<ProceduralMinifigFallback pose={pose} heldPiece={heldPiece} />}
+        />
+      </group>
     </group>
   );
+
 }
 
 function ProceduralMinifigFallback({

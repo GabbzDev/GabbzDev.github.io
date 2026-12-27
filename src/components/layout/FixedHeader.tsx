@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, Menu, X } from 'lucide-react';
+import { Download, Menu, Moon, Sun, X } from 'lucide-react';
 import { PROFILE } from '../../data/profile';
 import { NAVIGATION } from '../../hooks/useScrollSync';
 import type { Navigate, SectionAnchor } from '../../hooks/useScrollSync';
@@ -27,14 +27,14 @@ function LocaleSwitch({ className = '' }: { className?: string }) {
       role="group"
       aria-label={t.header.languageSwitchAria}
       className={
-        'relative inline-grid h-9 w-[86px] shrink-0 grid-cols-2 items-center rounded-full border border-gray-800/15 bg-[#1F2937] p-0.5 font-mono text-[11px] font-bold shadow-inner ' +
+        'relative inline-grid h-9 w-[86px] shrink-0 grid-cols-2 items-center rounded-lg border border-border-subtle bg-language-panel p-0.5 font-mono text-[11px] font-bold shadow-inner ' +
         className
       }
     >
       <span
         aria-hidden="true"
         className={
-          'pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-lego-yellow shadow-sm transition-transform duration-200 ease-out ' +
+          'pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-lego-yellow shadow-sm transition-transform duration-200 ease-out ' +
           (locale === 'en' ? 'translate-x-full' : 'translate-x-0')
         }
       />
@@ -48,8 +48,8 @@ function LocaleSwitch({ className = '' }: { className?: string }) {
             aria-label={code === 'pt' ? 'Português' : 'English'}
             onClick={() => select(code)}
             className={
-              'relative z-10 flex h-full w-full cursor-pointer items-center justify-center rounded-full uppercase tracking-wider transition-colors duration-200 ' +
-              (active ? 'text-[#111827]' : 'text-gray-300 hover:text-white')
+              'relative z-10 flex h-full w-full cursor-pointer items-center justify-center rounded-md uppercase tracking-wider transition-colors duration-200 ' +
+              (active ? 'text-on-accent' : 'text-language-ink hover:text-white')
             }
           >
             {code.toUpperCase()}
@@ -57,6 +57,42 @@ function LocaleSwitch({ className = '' }: { className?: string }) {
         );
       })}
     </div>
+  );
+}
+
+function ThemeSwitch() {
+  const dark = usePortfolioStore((state) => state.theme === 'dark');
+  const locale = usePortfolioStore((state) => state.locale);
+  const toggle = usePortfolioStore((state) => state.toggleTheme);
+  const Icon = dark ? Moon : Sun;
+  const label = locale === 'pt' ? 'Modo noturno' : 'Night mode';
+
+  return (
+    <button type="button" role="switch" aria-checked={dark} aria-label={label} title={label}
+      className="theme-switch grid h-9 w-11 shrink-0 place-items-center rounded-lg border border-border-subtle bg-panel"
+      onClick={({ currentTarget }) => {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          toggle();
+          return;
+        }
+        const bounds = currentTarget.getBoundingClientRect();
+        document.querySelector('.theme-pulse')?.remove();
+        const pulse = document.createElement('span');
+        pulse.className = 'theme-pulse';
+        pulse.dataset.direction = dark ? 'light' : 'dark';
+        pulse.setAttribute('aria-hidden', 'true');
+        pulse.style.left = (bounds.left + bounds.width / 2) + 'px';
+        pulse.style.top = (bounds.top + bounds.height / 2) + 'px';
+        document.body.appendChild(pulse);
+        const removal = window.setTimeout(() => pulse.remove(), 650);
+        pulse.addEventListener('animationend', () => {
+          window.clearTimeout(removal);
+          pulse.remove();
+        }, { once: true });
+        toggle();
+      }}>
+      <Icon size={17} aria-hidden="true" />
+    </button>
   );
 }
 
@@ -68,7 +104,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
   return (
     <header
       id="portfolio-header"
-      className="pointer-events-auto fixed inset-x-0 top-0 z-30 border-b border-gray-200/80 bg-white/85 backdrop-blur-md"
+      className="pointer-events-auto fixed inset-x-0 top-0 z-30 border-b border-border-subtle/80 bg-panel/85 backdrop-blur-md"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !menuOpen) return;
         setMenuOpen(false);
@@ -91,7 +127,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
         <nav aria-label={t.header.mainNavAria} className="hidden items-center lg:flex">
           {NAVIGATION.map(({ id }, index) => (
             <div key={id} className="flex items-center">
-              {index > 0 && <span aria-hidden="true" className="mx-2 size-[3px] rounded-full bg-gray-300 xl:mx-3" />}
+              {index > 0 && <span aria-hidden="true" className="mx-2 size-[3px] rounded-full bg-border-subtle xl:mx-3" />}
               <a
                 href={'#' + id}
                 aria-current={activeAnchor === id ? 'location' : undefined}
@@ -106,6 +142,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
 
         <div className="hidden items-center gap-3 justify-self-end lg:flex">
           <LocaleSwitch />
+          <ThemeSwitch />
           <LegoButton href={CV_URL} download variant="primary">
             <Download size={15} aria-hidden="true" /> {t.header.downloadCv}
           </LegoButton>
@@ -117,7 +154,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
           aria-label={menuOpen ? t.header.closeMenuAria : t.header.openMenuAria}
           aria-expanded={menuOpen}
           aria-controls="mobile-navigation"
-          className="grid size-11 place-items-center rounded-lg border border-gray-200 bg-white lg:hidden"
+          className="grid size-11 place-items-center rounded-lg border border-border-subtle bg-panel lg:hidden"
           onClick={() => setMenuOpen((open) => !open)}
         >
           {menuOpen ? <X size={20} /> : <Menu size={20} />}
@@ -129,20 +166,20 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
         data-lenis-prevent
         aria-label={t.header.mobileNavAria}
         hidden={!menuOpen}
-        className="max-h-[calc(100dvh-var(--header-height))] overflow-y-auto border-t border-gray-100 bg-white px-5 py-4 sm:px-8 lg:hidden"
+        className="max-h-[calc(100dvh-var(--header-height))] overflow-y-auto border-t border-border-subtle bg-panel px-5 py-4 sm:px-8 lg:hidden"
       >
-        <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-3">
+        <div className="mb-3 flex items-center justify-between border-b border-border-subtle pb-3">
           <span className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-secondary">
             PT / EN
           </span>
-          <LocaleSwitch />
+          <div className="flex items-center gap-2"><LocaleSwitch /><ThemeSwitch /></div>
         </div>
         {NAVIGATION.map(({ id }) => (
           <a
             key={id}
             href={'#' + id}
             aria-current={activeAnchor === id ? 'location' : undefined}
-            className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-ink-secondary aria-[current=location]:bg-[#FFF7D6] aria-[current=location]:text-ink-primary"
+            className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-ink-secondary aria-[current=location]:bg-active-wash aria-[current=location]:text-ink-primary"
             onClick={(event) => {
               setMenuOpen(false);
               navigate(event, id);

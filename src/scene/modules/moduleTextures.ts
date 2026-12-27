@@ -230,32 +230,37 @@ export function createGreetingTexture(subtitle: string) {
   });
 }
 
-export interface PlacardLines {
+interface PlacardCopy {
   title: string;
-  lines: string[];
+  email: string;
   footer?: string;
 }
 
-export function createPlacardTexture({ title, lines, footer }: PlacardLines) {
-  return makeTexture(768, 432, (ctx) => {
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, 768, 432);
+export function createPlacardTexture({ title, email, footer }: PlacardCopy) {
+  const width = 1280;
+  const height = 720;
+  const margin = 68;
+  const domainStart = email.lastIndexOf('@');
+  const addressLines = domainStart > 0 ? [email.slice(0, domainStart), email.slice(domainStart)] : [email];
+  return makeTexture(width, height, (ctx) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = '#F5C518';
-    ctx.fillRect(0, 0, 768, 110);
-    ctx.fillStyle = '#1f2937';
-    ctx.font = 'bold 66px sans-serif';
-    ctx.fillText(title, 38, 79);
+    ctx.fillRect(0, 0, width, 188);
     ctx.fillStyle = '#111827';
-    ctx.font = 'bold 40px sans-serif';
-    lines.forEach((line, index) => ctx.fillText(line, 38, 188 + index * 64));
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 150px system-ui, sans-serif';
+    ctx.fillText(title, margin, 94, width - 2 * margin);
+    ctx.font = '800 156px system-ui, sans-serif';
+    addressLines.forEach((line, index) => ctx.fillText(line, margin, 314 + index * 166, width - 2 * margin));
     if (footer) {
-      ctx.fillStyle = '#4b5563';
-      ctx.font = '30px sans-serif';
-      ctx.fillText(footer, 38, 396);
+      ctx.fillStyle = '#374151';
+      ctx.font = '600 62px system-ui, sans-serif';
+      ctx.fillText(footer, margin, 632, width - 2 * margin);
     }
     ctx.strokeStyle = '#d1d5db';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, 760, 424);
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, width - 6, height - 6);
   });
 }
 

@@ -3,7 +3,6 @@ import gsap from 'gsap';
 import { ChevronDown } from 'lucide-react';
 import { STACK_LAYERS } from '../../data/stack';
 import { useTranslations } from '../../i18n/useTranslations';
-import { InteractivePill } from '../layout/InteractivePill';
 import { StageControlButton } from '../layout/StageControlButton';
 import { StepBadge } from '../layout/StepBadge';
 
@@ -37,7 +36,6 @@ export function Step02Stack() {
 
         <div className="stage-card-grid relative mt-5 grid gap-5 lg:items-center xl:gap-8">
           <div id="stack" className="row-start-1 flex min-w-0 flex-col items-center lg:col-start-2">
-            <InteractivePill />
             <div data-stage-window className="stage-window w-full" />
             <div className="flex justify-center gap-4">
               <StageControlButton control="orbit" />
@@ -48,16 +46,16 @@ export function Step02Stack() {
           <article data-stack-card className="studio-card lg:col-start-1 lg:row-start-1">
             <h3 className="card-title">{step2.aboutCardTitle}</h3>
             <p className="mt-3 text-sm leading-relaxed text-ink-secondary">{step2.bio}</p>
-            <ul className="mt-5 divide-y divide-gray-100 border-t border-gray-100">
+            <ul className="mt-5 divide-y divide-border-subtle border-t border-border-subtle">
               {STACK_LAYERS.map((layer) => {
                 const localized = step2.stackLayers[layer.id];
                 return (
                   <li key={layer.id}>
                     <details className="group">
-                      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-sm py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-sm px-1 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                         <span aria-hidden="true" className="size-2 rounded-sm" style={{ backgroundColor: layer.hex }} />
                         {localized.title}
-                        <ChevronDown aria-hidden="true" size={14} className="ml-auto text-gray-500 transition-transform group-open:rotate-180" />
+                        <ChevronDown aria-hidden="true" size={14} className="ml-auto text-ink-secondary transition-transform group-open:rotate-180" />
                       </summary>
                       <ul className="mb-2 flex flex-wrap gap-1.5">
                         {localized.items.map((item) => <li key={item} className="tech-tag">{item}</li>)}
@@ -89,7 +87,7 @@ export function Step02Stack() {
                 </li>
               ))}
             </ul>
-            <dl className="mt-4 grid gap-2 border-t border-gray-100 pt-4 text-sm">
+            <dl className="mt-4 grid gap-2 border-t border-border-subtle pt-4 text-sm">
               {step2.languages.map(({ name, level }) => (
                 <div key={name} className="flex items-center justify-between gap-2">
                   <dt className="flex items-center gap-2.5 font-semibold">

@@ -48,29 +48,61 @@ function loadsFinished({ active, progress, loaded, total }: ReturnType<typeof us
 
 function SceneReadiness() {
   const assetsReady = useProgress(loadsFinished);
-  const { gl, scene, camera } = useThree();
+  const { gl, scene, camera, size } = useThree();
+  const { width, height } = size;
 
   useEffect(() => {
-    if (!assetsReady || usePortfolioStore.getState().isSceneReady) return;
+    if (!assetsReady || width <= 0 || height <= 0 || usePortfolioStore.getState().isSceneReady) return;
 
     let cancelled = false;
     let frame: number | undefined;
+    const perspective = camera as THREE.PerspectiveCamera;
+
+    const syncProjectionAndCompile = () => {
+      if (cancelled || !loadsFinished(useProgress.getState())) return false;
+      gl.setSize(width, height, false);
+      perspective.aspect = width / height;
+      perspective.updateProjectionMatrix();
+      try {
+        gl.compile(scene, camera);
+      } catch (error) {
+        console.error('Failed to compile the initial WebGL scene', error);
+        return false;
+      }
+      return true;
+    };
+
+    const isAspectAligned = () => {
+      const { clientWidth, clientHeight } = gl.domElement;
+      if (clientWidth <= 0 || clientHeight <= 0) return false;
+      return Math.abs(clientWidth / clientHeight - perspective.aspect) < 0.01;
+    };
+
     void document.fonts.ready.then(() => {
       if (cancelled) return;
       frame = requestAnimationFrame(() => {
-        if (!loadsFinished(useProgress.getState())) return;
-        try {
-          gl.compile(scene, camera);
-        } catch (error) {
-          console.error('Failed to compile the initial WebGL scene', error);
-          return;
-        }
+        if (!syncProjectionAndCompile()) return;
 
-        frame = requestAnimationFrame(() => {
-          frame = requestAnimationFrame(() => {
-            if (loadsFinished(useProgress.getState())) usePortfolioStore.getState().setSceneReady(true);
-          });
-        });
+        let stableFrames = 0;
+        const waitStableFrames = () => {
+          if (cancelled || !loadsFinished(useProgress.getState())) return;
+          if (isAspectAligned()) {
+            stableFrames += 1;
+          } else {
+            gl.setSize(width, height, false);
+            perspective.aspect = width / height;
+            perspective.updateProjectionMatrix();
+            stableFrames = 0;
+          }
+
+          if (stableFrames >= 3) {
+            usePortfolioStore.getState().setSceneReady(true);
+            return;
+          }
+          frame = requestAnimationFrame(waitStableFrames);
+        };
+
+        frame = requestAnimationFrame(waitStableFrames);
       });
     });
 
@@ -78,19 +110,86 @@ function SceneReadiness() {
       cancelled = true;
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [assetsReady, camera, gl, scene]);
+  }, [assetsReady, camera, gl, height, scene, width]);
 
   return null;
+}
+
+const white = new THREE.Color('#ffffff');
+const midnight = new THREE.Color('#06090F');
+const nightSrgb = midnight.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+const sky = new THREE.Color('#111824');
+const dayGround = new THREE.Color('#dde3ee');
+const ground = new THREE.Color('#04060A');
+const moon = new THREE.Color('#6C7E99');
+const contact = new THREE.Color('#020305');
+
+function StudioLights() {
+  const hemi = useRef<THREE.HemisphereLight>(null!);
+  const ambient = useRef<THREE.AmbientLight>(null!);
+  const key = useRef<THREE.DirectionalLight>(null!);
+  const fill = useRef<THREE.DirectionalLight>(null!);
+  const shadows = useRef<THREE.Group>(null!);
+  const background = useRef<THREE.Color>(null!);
+  const blend = useRef(usePortfolioStore.getState().theme === 'dark' ? 1 : 0);
+
+  useFrame(({ scene }, delta) => {
+    const target = usePortfolioStore.getState().theme === 'dark' ? 1 : 0;
+    const t = THREE.MathUtils.damp(blend.current, target, 10, delta);
+    blend.current = Math.abs(t - target) < 0.001 ? target : t;
+    const mix = blend.current;
+    // Blend the backdrop in display space so the DOM and canvas fade together.
+    background.current.setRGB(
+      THREE.MathUtils.lerp(1, nightSrgb.r, mix),
+      THREE.MathUtils.lerp(1, nightSrgb.g, mix),
+      THREE.MathUtils.lerp(1, nightSrgb.b, mix), THREE.SRGBColorSpace);
+    hemi.current.color.lerpColors(white, sky, mix);
+    hemi.current.intensity = THREE.MathUtils.lerp(1.2, 1.05, mix);
+    hemi.current.groundColor.lerpColors(dayGround, ground, mix);
+    ambient.current.color.lerpColors(white, sky, mix);
+    ambient.current.intensity = THREE.MathUtils.lerp(0.03, 0.48, mix);
+    key.current.color.lerpColors(white, moon, mix);
+    key.current.intensity = THREE.MathUtils.lerp(2.15, 0.88, mix);
+    fill.current.intensity = THREE.MathUtils.lerp(0.75, 0.25, mix);
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.65, 0.28, mix);
+    const plane = shadows.current.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+    plane.material.color.lerpColors(white, contact, mix);
+    plane.material.opacity = THREE.MathUtils.lerp(0.34, 0.48, mix);
+  });
+
+  return (
+    <>
+      <color ref={background} attach="background" args={['#ffffff']} />
+      <ambientLight ref={ambient} />
+      <hemisphereLight ref={hemi} args={['#ffffff', '#dde3ee', 1.2]} />
+      <directionalLight ref={key}
+        position={[-4.5, 8, 5.5]}
+        intensity={2.15}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-7}
+        shadow-camera-right={7}
+        shadow-camera-top={7}
+        shadow-camera-bottom={-7}
+        shadow-normalBias={0.025}
+        shadow-bias={-0.00018}
+      />
+      <directionalLight ref={fill} position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
+      <ContactShadows ref={shadows} position={[0, -0.01, 0]} color="#020305"
+        opacity={0.34} scale={18} blur={2.2} far={6} />
+    </>
+  );
 }
 
 function StageContent() {
   const orbit = usePortfolioStore((state) => state.isOrbitEnabled);
 
   return (
-    <div className="relative h-full w-full" data-orbit={orbit}>
+    <div className="relative h-full w-full transition-none" data-orbit={orbit}>
       <Canvas
         shadows
         dpr={[1, 2]}
+        resize={{ debounce: 0, scroll: false }}
         camera={{ position: INITIAL_CAMERA_POSITION, fov: 40, near: 0.1, far: 100 }}
         gl={{
           antialias: true,
@@ -105,20 +204,7 @@ function StageContent() {
             <Lightformer position={[4, 4, -4]} target={[0, 0, 0]} scale={5} intensity={1} />
           </Environment>
 
-          <hemisphereLight args={['#ffffff', '#dde3ee', 1.2]} />
-          <directionalLight
-            position={[-4.5, 8, 5.5]}
-            intensity={2.15}
-            castShadow
-            shadow-mapSize={[2048, 2048]}
-            shadow-camera-left={-7}
-            shadow-camera-right={7}
-            shadow-camera-top={7}
-            shadow-camera-bottom={-7}
-            shadow-normalBias={0.025}
-            shadow-bias={-0.00018}
-          />
-          <directionalLight position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
+          <StudioLights />
 
           <CameraRig />
           <StageSection step={1}><HeroScene /></StageSection>
@@ -126,7 +212,6 @@ function StageContent() {
           <StageSection step={3}><ProjectHubScene /></StageSection>
           <StageSection step={4}><TimelineScene /></StageSection>
 
-          <ContactShadows position={[0, -0.01, 0]} opacity={0.34} scale={18} blur={2.2} far={6} />
           <SceneReadiness />
         </Suspense>
       </Canvas>

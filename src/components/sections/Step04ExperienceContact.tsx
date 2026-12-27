@@ -1,27 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import gsap from 'gsap';
-import { Download, Gamepad2, Github, Glasses, Linkedin, Mail, MessageCircle, Send, ShieldCheck } from 'lucide-react';
+import { Download, Github, Linkedin, Mail, MessageCircle, Send } from 'lucide-react';
 import { EXPERIENCES } from '../../data/experience';
 import { PROFILE } from '../../data/profile';
 import { useTranslations } from '../../i18n/useTranslations';
-import { BrickMark } from '../layout/BrickMark';
 import { CV_URL } from '../layout/FixedHeader';
-import { InteractivePill } from '../layout/InteractivePill';
 import { LegoButton } from '../layout/LegoButton';
 import { StageControlButton } from '../layout/StageControlButton';
 import { StepBadge } from '../layout/StepBadge';
 
 const contact = PROFILE.contact;
 const mailAddress = 'mailto:' + contact.email;
-
-const timelineIcons = {
-  'undb-software-house': Glasses,
-  lasete: ShieldCheck,
-  kodland: Gamepad2,
-} as const;
-
-type ExperienceId = keyof typeof timelineIcons;
 
 type Feedback =
   | { kind: 'idle' | 'sending' | 'sent' }
@@ -110,7 +100,7 @@ function ContactCard() {
             maxLength={254}
             required
             placeholder={copy.emailPlaceholder}
-            className="min-h-11 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 font-normal placeholder:text-gray-500"
+            className="min-h-11 w-full rounded-lg border border-border-subtle bg-panel px-3 py-2 font-normal placeholder:text-ink-secondary"
           />
         </label>
         <label className="grid gap-1.5 text-sm font-semibold">
@@ -122,7 +112,7 @@ function ContactCard() {
             maxLength={1200}
             required
             placeholder={copy.messagePlaceholder}
-            className="w-full resize-y rounded-lg border border-gray-200 bg-white px-3 py-2 font-normal placeholder:text-gray-500"
+            className="w-full resize-y rounded-lg border border-border-subtle bg-panel px-3 py-2 font-normal placeholder:text-ink-secondary"
             onInput={(event) => event.currentTarget.setCustomValidity('')}
           />
         </label>
@@ -138,18 +128,18 @@ function ContactCard() {
       </form>
       <div role="status" aria-live="polite">
         {feedback.kind === 'sent' && (
-          <p className="mt-4 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-900">
+          <p className="mt-4 rounded-lg border border-success-edge bg-success-panel px-3 py-2 text-sm text-success-ink">
             {copy.sentFeedback}
           </p>
         )}
         {feedback.kind === 'fallback' && (
-          <p className="mt-4 rounded-lg border border-[#F0D275] bg-[#FFF7D6] px-3 py-2 text-sm">
+          <p className="mt-4 rounded-lg border border-active-edge bg-active-wash px-3 py-2 text-sm">
             {copy.fallbackFeedback}
             {' '}<a href={feedback.href} className="font-semibold underline underline-offset-2">{copy.fallbackLink}</a>.
           </p>
         )}
       </div>
-      <ul aria-label={copy.otherChannelsAria} className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-3 border-t border-gray-100 pt-5">
+      <ul aria-label={copy.otherChannelsAria} className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-3 border-t border-border-subtle pt-5">
         {contactLinks.map(({ label, href, icon: Icon }) => (
           <li key={href}>
             <a
@@ -204,8 +194,7 @@ export function Step04ExperienceContact() {
         </header>
 
         <div className="mx-auto mt-5 flex max-w-2xl flex-col items-center">
-          <InteractivePill />
-          <div data-stage-window className="stage-window w-full" />
+          <div data-stage-window className="stage-window w-full max-lg:h-[clamp(280px,52svh,400px)]" />
           <div className="flex justify-center gap-4">
             <StageControlButton control="orbit" />
             <StageControlButton control="reset" />
@@ -215,28 +204,24 @@ export function Step04ExperienceContact() {
         <div className="mx-auto mt-12 max-w-5xl lg:mt-16">
           <h3 id="timeline-title" className="card-title text-center">{step4.timelineTitle}</h3>
           <div className="relative mt-7">
-            <div aria-hidden="true" className="absolute top-3 bottom-0 left-2.5 w-0.5 -translate-x-1/2 rounded-full bg-gray-200 lg:left-1/2">
+            <div aria-hidden="true" className="absolute top-3 bottom-0 left-2.5 w-0.5 -translate-x-1/2 rounded-full bg-border-subtle lg:left-1/2">
               <span ref={lineRef} className="block h-full w-full origin-top rounded-full bg-lego-yellow" />
             </div>
             <ol ref={timelineRef} aria-labelledby="timeline-title" className="grid gap-5 lg:gap-4">
               {EXPERIENCES.map((item) => {
-                const expId = item.id as ExperienceId;
-                const Icon = timelineIcons[expId];
+                const expId = item.id as keyof typeof step4.timelineBadges;
                 const badgeLabel = step4.timelineBadges[expId];
                 const localized = step4.experiences[expId];
                 return (
                   <li key={item.id} className="relative grid grid-cols-[40px_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)]">
-                    <span aria-hidden="true" className="absolute top-3 left-2.5 size-4 -translate-x-1/2 rounded-full border-[3px] border-white bg-lego-yellow shadow-[0_0_0_1px_#E2B218] lg:left-1/2" />
+                    <span aria-hidden="true" className="absolute top-3 left-2.5 size-4 -translate-x-1/2 rounded-full border-[3px] border-panel bg-lego-yellow shadow-[0_0_0_1px_var(--accent-edge)] lg:left-1/2" />
                     <article className={'studio-card col-start-2 lg:row-start-1 ' + (item.side === 'left' ? 'lg:col-start-1' : 'lg:col-start-3')}>
                       <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3">
                         <span className="font-mono text-[11px] font-medium tabular-nums text-ink-secondary">{localized.period}</span>
-                        {Icon && (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200/80 bg-slate-50 px-2 py-1 text-[11px] font-semibold">
-                            <BrickMark className="size-4" />
-                            <Icon size={13} aria-hidden="true" style={{ color: item.accentColor }} />
-                            {badgeLabel}
-                          </span>
-                        )}
+                        <span className="editorial-label">
+                          <span aria-hidden="true" className="editorial-pin" style={{ backgroundColor: item.accentColor }} />
+                          {badgeLabel}
+                        </span>
                       </div>
                       <h4 className="mt-3 text-lg font-extrabold">{localized.role}</h4>
                       <p className="mt-0.5 text-sm font-semibold">{localized.organization}{localized.location && ' · ' + localized.location}</p>

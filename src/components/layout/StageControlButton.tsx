@@ -52,8 +52,8 @@ export function StageControlButton(props: Props) {
       className="group pointer-events-auto flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-lg px-1 text-center text-[10px] font-semibold leading-tight text-ink-secondary hover:text-ink-primary"
       onClick={handleClick}
     >
-      <span className={'grid size-10 place-items-center rounded-xl border shadow-sm transition-colors group-hover:border-[#D7A909] ' + (
-        pressed ? 'border-[#E2B218] bg-lego-yellow text-ink-primary' : 'border-gray-200 bg-white/95'
+      <span className={'grid size-10 place-items-center rounded-lg border shadow-sm transition-colors group-hover:border-accent-edge ' + (
+        pressed ? 'border-active-edge bg-lego-yellow text-on-accent' : 'border-border-subtle bg-panel/95'
       )}>
         <Icon size={18} strokeWidth={1.55} aria-hidden="true" />
       </span>

@@ -33,7 +33,7 @@ function LoadingOverlay() {
   return (
     <div
       role="status"
-      className="studio-preloader fixed inset-0 z-[9999] flex touch-none flex-col items-center justify-center bg-white transition-opacity ease-out"
+      className="studio-preloader fixed inset-0 z-[9999] flex touch-none flex-col items-center justify-center bg-surface transition-opacity ease-out"
       style={{ opacity: fading ? 0 : 1, transitionDuration: `${FADE_MS}ms` }}
     >
       <div className="studio-preloader-stack" aria-hidden="true">

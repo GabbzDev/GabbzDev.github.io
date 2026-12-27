@@ -2,7 +2,6 @@ import { ArrowDown, FileText } from 'lucide-react';
 import type { Navigate } from '../../hooks/useScrollSync';
 import { useTranslations } from '../../i18n/useTranslations';
 import { CV_URL } from '../layout/FixedHeader';
-import { InteractivePill } from '../layout/InteractivePill';
 import { LegoButton } from '../layout/LegoButton';
 import { ScrollCue } from '../layout/ScrollCue';
 import { StageControlButton } from '../layout/StageControlButton';
@@ -20,7 +19,6 @@ export function Step01Hero({ navigate }: { navigate: Navigate }) {
         </h1>
         <p className="mt-4 text-sm font-semibold sm:text-base">{step1.subtitle}</p>
         <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-ink-secondary sm:text-base">{step1.description}</p>
-        <div className="mt-4"><InteractivePill /></div>
 
         <div className="mx-auto grid max-w-[1020px] grid-cols-[1fr_auto] items-center justify-items-center lg:grid-cols-[1fr_minmax(0,640px)_1fr]">
           <div className="col-start-1 row-start-2 flex justify-center gap-2 lg:row-start-1 lg:flex-col lg:gap-4">

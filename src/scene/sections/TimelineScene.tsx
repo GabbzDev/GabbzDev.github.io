@@ -1,8 +1,9 @@
-import { useFrame } from '@react-three/fiber';
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
+import { useFrame, useThree } from '@react-three/fiber';
 import type { ThreeElements } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Vector2 } from 'three';
-import type { Group } from 'three';
+import { MathUtils, Vector2 } from 'three';
+import type { Group, PointLight } from 'three';
 import { EXPERIENCES } from '../../data/experience';
 import type { ExperienceItem } from '../../data/experience';
 import { PROFILE } from '../../data/profile';
@@ -37,6 +38,7 @@ function Desk() {
       ))}
       <Part size={[2.26, 0.18, 1.32]} position-y={1.01} color="#e5e7eb" />
       <Part size={[2.21, 0.045, 0.045]} position={[0, 0.97, 0.669]} color={LEGO_YELLOW} />
+      <LegoLightFixture variant="desk" position={[0.88, 1.1, -0.44]} scale={0.65} rotation-y={-1.55} power={8} />
       <group position={[-0.2, 1.1, -0.32]} rotation-y={0.18}>
         <Part size={[0.58, 0.073, 0.38]} position-y={0.037} color={GRAPHITE} />
         <Part size={[0.16, 0.42, 0.14]} position-y={0.2} color={GRAPHITE} />
@@ -68,21 +70,26 @@ function Desk() {
 
 function ContactPlacard() {
   const locale = usePortfolioStore((state) => state.locale);
+  const gl = useThree((state) => state.gl);
   const placardTitle = TRANSLATIONS[locale].step4.contactPlacardTitle;
-  const contact = useMemo(() => createPlacardTexture({
-    title: placardTitle,
-    lines: [PROFILE.contact.email],
-    footer: PROFILE.contact.githubHandle,
-  }), [placardTitle]);
+  const contact = useMemo(() => {
+    const texture = createPlacardTexture({
+      title: placardTitle,
+      email: PROFILE.contact.email,
+      footer: PROFILE.contact.githubHandle,
+    });
+    texture.anisotropy = Math.min(16, gl.capabilities.getMaxAnisotropy());
+    return texture;
+  }, [gl, placardTitle]);
   useEffect(() => () => contact.dispose(), [contact]);
 
   return (
-    <group position={[-0.82, 0, 1.48]} rotation-y={0.2}>
-      <ProceduralBrick width={2} depth={1} height={0.16} flatTop color={GRAPHITE} />
-      <group position-y={0.5} rotation-x={-0.23}>
-        <Part size={[1.52, 0.85, 0.12]} color={GRAPHITE} />
+    <group position={[-0.87, 0, 1.22]} rotation-y={0.22}>
+      <ProceduralBrick width={2} depth={1} height={0.16} flatTop color={GRAPHITE} imperfections={false} />
+      <group position-y={0.71} rotation-x={-0.4}>
+        <Part size={[2.28, 1.275, 0.12]} color={GRAPHITE} imperfections={false} />
         <mesh position-z={0.064}>
-          <planeGeometry args={[1.4, 0.7875]} />
+          <planeGeometry args={[2.1, 2.1 * 9 / 16]} />
           <meshBasicMaterial map={contact} toneMapped={false} />
         </mesh>
       </group>
@@ -146,6 +153,34 @@ function JourneyEmblem({ experience, position }: { experience: ExperienceItem; p
   );
 }
 
+function MinifigFrontLight() {
+  const light = useRef<PointLight>(null);
+  const strength = useRef(usePortfolioStore.getState().theme === 'dark' ? 1 : 0);
+
+  useFrame((_, delta) => {
+    if (!light.current) return;
+    const target = usePortfolioStore.getState().theme === 'dark' ? 1 : 0;
+    const next = MathUtils.damp(strength.current, target, 10, delta);
+    strength.current = Math.abs(next - target) < 0.001 ? target : next;
+    light.current.intensity = 6.5 * strength.current;
+  });
+
+  return (
+    <>
+      <LegoLightFixture variant="flood" position={[1.92, 0, 1.56]} rotation-y={-0.75} scale={0.76} />
+      <pointLight
+        ref={light}
+        position={[1.55, 2.05, 1.95]}
+        color="#ff9438"
+        intensity={0}
+        decay={2}
+        distance={8}
+        castShadow={false}
+      />
+    </>
+  );
+}
+
 export function TimelineScene(props: ThreeElements['group']) {
   return (
     <group {...props}>
@@ -154,6 +189,10 @@ export function TimelineScene(props: ThreeElements['group']) {
           spinSpeed={0} lowerColor="#687483" />
         <Desk />
         <ContactPlacard />
+        {[-1, 0, 1].map((x) => (
+          <LegoLightFixture key={x} variant="stud" position={[x, 0, Math.sqrt(2.48 ** 2 - x ** 2)]} />
+        ))}
+        <MinifigFrontLight />
         <ProceduralBrick width={1} depth={1} height={0.16} flatTop color="#1e64c8" position={[1.1, 0, 0.8]} />
         <ProceduralMinifig pose="waving" position={[1.1, 0.16, 0.8]} rotation-y={0.24} />
         {EXPERIENCES.map((experience) => {
