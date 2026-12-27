@@ -25,7 +25,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
       }}
     >
       <div className="mx-auto grid h-[var(--header-height)] max-w-[1440px] grid-cols-[1fr_auto] items-center gap-3 px-5 sm:px-8 lg:grid-cols-[1fr_auto_1fr]">
-        <a href="#inicio" className="flex w-fit items-center gap-2 rounded-sm font-display text-lg font-extrabold tracking-tight" onClick={(event) => {
+        <a href="#inicio" className="flex w-fit items-center gap-2 rounded-sm font-display text-lg font-extrabold tracking-tight no-underline hover:no-underline focus:no-underline" onClick={(event) => {
           setMenuOpen(false);
           navigate(event, 'inicio');
         }}>
