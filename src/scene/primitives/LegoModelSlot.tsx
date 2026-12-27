@@ -1,5 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { resolveModelUrl } from '../models/loadModel';
+import { MINIFIG_MODEL_PATH } from '../models/registry';
 import type { LegoModelAssetProps } from './LegoModelAsset';
 
 const LegoModelAsset = lazy(() => import('./LegoModelAsset'));
@@ -20,16 +22,6 @@ class ModelErrorBoundary extends Component<{ children: ReactNode; fallback: Reac
 
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
-function resolveModelUrl(path: string) {
-  try {
-    const base = new URL(import.meta.env.BASE_URL, document.baseURI);
-    const url = new URL(path.replace(/^\/+/, ''), base);
-    if (url.origin === base.origin && url.pathname.startsWith(base.pathname)) return url.href;
-  } catch {
-    return undefined;
   }
 }
 
@@ -73,9 +65,13 @@ function CheckedModel({ fallback, ...props }: LegoModelAssetProps & { fallback: 
 
 export function LegoModelSlot({ modelPath, fallback, scale, position, ...props }: LegoModelSlotProps) {
   const url = modelPath && resolveModelUrl(modelPath);
-  const content = url
-    ? <CheckedModel key={url} url={url} fallback={fallback} {...props} />
-    : fallback;
+  let content = fallback;
+  if (url && modelPath === MINIFIG_MODEL_PATH) {
+    // The Canvas waits for this asset to mount before compiling the scene.
+    content = <ModelErrorBoundary fallback={fallback}><LegoModelAsset url={url} {...props} /></ModelErrorBoundary>;
+  } else if (url) {
+    content = <CheckedModel key={url} url={url} fallback={fallback} {...props} />;
+  }
   return scale !== undefined || position !== undefined
     ? <group scale={scale} position={position}>{content}</group>
     : <>{content}</>;

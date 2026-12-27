@@ -1,31 +1,15 @@
-import { useAnimations } from '@react-three/drei';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useAnimations, useGLTF } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Box3, Group, LoadingManager, LoopRepeat, MathUtils, Vector3 } from 'three';
+import { Box3, Group, LoopRepeat, MathUtils, Vector3 } from 'three';
 import type { Material, Mesh, Object3D } from 'three';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import dracoDecoderUrl from 'three/addons/libs/draco/gltf/draco_decoder.js?url';
-import dracoWasmUrl from 'three/addons/libs/draco/gltf/draco_decoder.wasm?url';
-import dracoWrapperUrl from 'three/addons/libs/draco/gltf/draco_wasm_wrapper.js?url';
+import { configureModelLoader } from '../models/loadModel';
 
 export interface LegoModelAssetProps {
   url: string;
   isExploded?: boolean;
   animationName?: string;
-}
-
-const decoderAssets: Record<string, string> = {
-  'draco_decoder.js': dracoDecoderUrl,
-  'draco_decoder.wasm': dracoWasmUrl,
-  'draco_wasm_wrapper.js': dracoWrapperUrl,
-};
-const dracoManager = new LoadingManager().setURLModifier((name) => decoderAssets[name] ?? name);
-const dracoLoader = new DRACOLoader(dracoManager);
-
-function configureLoader(loader: GLTFLoader) {
-  loader.setDRACOLoader(dracoLoader);
 }
 
 function prepareModel(scene: Group) {
@@ -76,7 +60,7 @@ function prepareModel(scene: Group) {
 }
 
 export default function LegoModelAsset({ url, isExploded, animationName }: LegoModelAssetProps) {
-  const { scene, animations } = useLoader(GLTFLoader, url, configureLoader);
+  const { scene, animations } = useGLTF(url, false, false, configureModelLoader);
   const { model, materials, offsets } = useMemo(() => prepareModel(scene), [scene]);
   const { actions, names } = useAnimations(animations, model);
   const clipName = animationName && names.includes(animationName) ? animationName : names[0];

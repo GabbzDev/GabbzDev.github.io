@@ -129,59 +129,6 @@
     max-width: 680px;
   }
 
-  .stage-loader {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: white;
-    mask-image: radial-gradient(ellipse at center, black 24%, transparent 72%);
-    pointer-events: none;
-    transition: opacity 240ms ease, visibility 240ms;
-  }
-
-  .stage-loader[data-ready="true"] {
-    opacity: 0;
-    visibility: hidden;
-  }
-
-  .stage-loader-bricks {
-    display: grid;
-    grid-template-columns: repeat(2, 24px);
-    gap: 2px;
-  }
-
-  .stage-loader-bricks i {
-    position: relative;
-    height: 13px;
-    border-radius: 2px;
-    background: var(--lego-blue);
-    box-shadow: inset 0 -3px rgb(0 0 0 / 14%);
-    animation: brick-snap 1.2s ease-in-out infinite;
-  }
-
-  .stage-loader-bricks i::before {
-    content: '';
-    position: absolute;
-    inset: -3px 3px auto;
-    height: 4px;
-    background: inherit;
-    border-radius: 2px;
-  }
-
-  .stage-loader-bricks i:nth-child(1) {
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: 24px;
-    background: var(--lego-yellow);
-    animation-delay: 240ms;
-  }
-
-  .stage-loader-bricks i:nth-child(2) {
-    background: var(--lego-red);
-    animation-delay: 120ms;
-  }
-
   .studio-card {
     @apply pointer-events-auto min-w-0 rounded-2xl border border-gray-200/80 bg-white/90 p-5 backdrop-blur-md sm:p-6;
     box-shadow: 0 14px 40px -14px rgb(17 24 39 / 9%);
@@ -213,11 +160,6 @@
   40% { opacity: 0.25; transform: translateY(4px); }
 }
 
-@keyframes brick-snap {
-  0%, 100% { transform: translateY(-11px); }
-  25%, 75% { transform: translateY(0); }
-}
-
 @media (min-width: 1024px) {
   :root { --header-height: 72px; }
   .stage-window { height: clamp(340px, 51svh, 440px); }
@@ -227,6 +169,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scroll-cue-wheel, .stage-loader-bricks i { animation: none; }
-  .stage-loader { transition: none; }
+  .scroll-cue-wheel { animation: none; }
 }

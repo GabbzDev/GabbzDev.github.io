@@ -6,7 +6,7 @@ import type { Navigate, SectionAnchor } from '../../hooks/useScrollSync';
 import { useTranslations } from '../../i18n/useTranslations';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import type { Locale } from '../../store/usePortfolioStore';
-import { BrickMark } from './BrickMark';
+import { LegoBrickIcon } from '../LegoBrickIcon';
 import { LegoButton } from './LegoButton';
 
 export const CV_URL = import.meta.env.BASE_URL + PROFILE.cvFileName;
@@ -78,13 +78,13 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
       <div className="mx-auto grid h-[var(--header-height)] max-w-[1440px] grid-cols-[1fr_auto] items-center gap-3 px-5 sm:px-8 lg:grid-cols-[1fr_auto_1fr]">
         <a
           href="#inicio"
-          className="flex w-fit items-center gap-2 rounded-sm font-display text-lg font-extrabold tracking-tight no-underline hover:no-underline focus:no-underline"
+          className="flex w-fit items-center gap-2 rounded-sm border-b-0 font-display text-lg font-extrabold tracking-tight no-underline hover:no-underline focus:no-underline"
           onClick={(event) => {
             setMenuOpen(false);
             navigate(event, 'inicio');
           }}
         >
-          <BrickMark className="size-8" />
+          <LegoBrickIcon variant="yellow" />
           {PROFILE.brand}
         </a>
 

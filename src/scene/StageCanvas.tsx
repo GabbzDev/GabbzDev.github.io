@@ -1,7 +1,7 @@
-import { Component, useEffect, useRef, useState } from 'react';
+import { Component, Suspense, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { ContactShadows, Environment, Lightformer, useProgress } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useTranslations } from '../i18n/useTranslations';
 import { usePortfolioStore } from '../store/usePortfolioStore';
@@ -42,22 +42,49 @@ function StageSection({ step, children }: { step: PortfolioStep; children: React
   );
 }
 
-function FirstFrame({ onReady }: { onReady: () => void }) {
-  const frame = useRef<number>();
-  useFrame(() => {
-    if (frame.current === undefined) frame.current = requestAnimationFrame(onReady);
-  });
-  useEffect(() => () => {
-    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
-    frame.current = undefined;
-  }, []);
+function loadsFinished({ active, progress, loaded, total }: ReturnType<typeof useProgress.getState>) {
+  return !active && (progress === 100 || loaded === total);
+}
+
+function SceneReadiness() {
+  const assetsReady = useProgress(loadsFinished);
+  const { gl, scene, camera } = useThree();
+
+  useEffect(() => {
+    if (!assetsReady || usePortfolioStore.getState().isSceneReady) return;
+
+    let cancelled = false;
+    let frame: number | undefined;
+    void document.fonts.ready.then(() => {
+      if (cancelled) return;
+      frame = requestAnimationFrame(() => {
+        if (!loadsFinished(useProgress.getState())) return;
+        try {
+          gl.compile(scene, camera);
+        } catch (error) {
+          console.error('Failed to compile the initial WebGL scene', error);
+          return;
+        }
+
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => {
+            if (loadsFinished(useProgress.getState())) usePortfolioStore.getState().setSceneReady(true);
+          });
+        });
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [assetsReady, camera, gl, scene]);
+
   return null;
 }
 
 function StageContent() {
-  const [ready, setReady] = useState(false);
   const orbit = usePortfolioStore((state) => state.isOrbitEnabled);
-  const { common } = useTranslations();
 
   return (
     <div className="relative h-full w-full" data-orbit={orbit}>
@@ -72,39 +99,37 @@ function StageContent() {
           toneMappingExposure: 1.05,
         }}
       >
-        <Environment resolution={128} environmentIntensity={0.65}>
-          <Lightformer position={[-4, 6, 5]} target={[0, 0, 0]} scale={6} intensity={2} />
-          <Lightformer position={[4, 4, -4]} target={[0, 0, 0]} scale={5} intensity={1} />
-        </Environment>
+        <Suspense fallback={null}>
+          <Environment resolution={128} environmentIntensity={0.65}>
+            <Lightformer position={[-4, 6, 5]} target={[0, 0, 0]} scale={6} intensity={2} />
+            <Lightformer position={[4, 4, -4]} target={[0, 0, 0]} scale={5} intensity={1} />
+          </Environment>
 
-        <hemisphereLight args={['#ffffff', '#dde3ee', 1.2]} />
-        <directionalLight
-          position={[-4.5, 8, 5.5]}
-          intensity={2.15}
-          castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-7}
-          shadow-camera-right={7}
-          shadow-camera-top={7}
-          shadow-camera-bottom={-7}
-          shadow-normalBias={0.025}
-          shadow-bias={-0.00018}
-        />
-        <directionalLight position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
+          <hemisphereLight args={['#ffffff', '#dde3ee', 1.2]} />
+          <directionalLight
+            position={[-4.5, 8, 5.5]}
+            intensity={2.15}
+            castShadow
+            shadow-mapSize={[2048, 2048]}
+            shadow-camera-left={-7}
+            shadow-camera-right={7}
+            shadow-camera-top={7}
+            shadow-camera-bottom={-7}
+            shadow-normalBias={0.025}
+            shadow-bias={-0.00018}
+          />
+          <directionalLight position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
 
-        <CameraRig />
-        <StageSection step={1}><HeroScene /></StageSection>
-        <StageSection step={2}><StackTowerScene /></StageSection>
-        <StageSection step={3}><ProjectHubScene /></StageSection>
-        <StageSection step={4}><TimelineScene /></StageSection>
+          <CameraRig />
+          <StageSection step={1}><HeroScene /></StageSection>
+          <StageSection step={2}><StackTowerScene /></StageSection>
+          <StageSection step={3}><ProjectHubScene /></StageSection>
+          <StageSection step={4}><TimelineScene /></StageSection>
 
-        <ContactShadows position={[0, -0.01, 0]} opacity={0.34} scale={18} blur={2.2} far={6} />
-        <FirstFrame onReady={() => setReady(true)} />
+          <ContactShadows position={[0, -0.01, 0]} opacity={0.34} scale={18} blur={2.2} far={6} />
+          <SceneReadiness />
+        </Suspense>
       </Canvas>
-      <div className="stage-loader" data-ready={ready} role={ready ? undefined : 'status'} aria-hidden={ready}>
-        {!ready && <span className="sr-only">{common.loading3d}</span>}
-        <span className="stage-loader-bricks" aria-hidden="true"><i /><i /><i /></span>
-      </div>
     </div>
   );
 }

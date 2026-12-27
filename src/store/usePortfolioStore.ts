@@ -15,6 +15,8 @@ export interface PortfolioState {
   hoveredProjectId: string | null;
   isExploded: boolean;
   isOrbitEnabled: boolean;
+  isSceneReady: boolean;
+  isPreloaderVisible: boolean;
   cameraResetTick: number;
   locale: Locale;
 
@@ -25,6 +27,8 @@ export interface PortfolioState {
   toggleExploded: () => void;
   setOrbitEnabled: (enabled: boolean) => void;
   toggleOrbitEnabled: () => void;
+  setSceneReady: (ready: boolean) => void;
+  finishPreloader: () => void;
   triggerCameraReset: () => void;
   resetView: () => void;
   setLocale: (locale: Locale) => void;
@@ -44,6 +48,8 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
   hoveredProjectId: null,
   isExploded: false,
   isOrbitEnabled: false,
+  isSceneReady: false,
+  isPreloaderVisible: true,
   cameraResetTick: 0,
   locale: initialLocale,
 
@@ -73,6 +79,10 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
 
   toggleOrbitEnabled: () =>
     set((state) => ({ isOrbitEnabled: !state.isOrbitEnabled })),
+
+  setSceneReady: (ready) => set({ isSceneReady: ready }),
+
+  finishPreloader: () => set({ isPreloaderVisible: false }),
 
   triggerCameraReset: () =>
     set((state) => ({

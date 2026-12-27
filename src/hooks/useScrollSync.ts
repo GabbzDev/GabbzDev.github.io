@@ -51,6 +51,7 @@ export function useScrollSync(
 
       const lenis = new Lenis({ lerp: 0.095, smoothWheel: true });
       lenis.on('scroll', ScrollTrigger.update);
+      if (usePortfolioStore.getState().isPreloaderVisible) lenis.stop();
       lenisRef.current = lenis;
     };
 
@@ -93,6 +94,11 @@ export function useScrollSync(
     };
 
     syncMotion();
+    const unsubscribe = usePortfolioStore.subscribe((state, previous) => {
+      if (state.isPreloaderVisible === previous.isPreloaderVisible) return;
+      if (state.isPreloaderVisible) lenisRef.current?.stop();
+      else lenisRef.current?.start();
+    });
     motionPreference.addEventListener('change', syncMotion);
     gsap.ticker.add(tick);
     const trigger = ScrollTrigger.create({
@@ -109,6 +115,7 @@ export function useScrollSync(
     sync();
 
     return () => {
+      unsubscribe();
       layoutObserver.disconnect();
       trigger.kill();
       gsap.ticker.remove(tick);
