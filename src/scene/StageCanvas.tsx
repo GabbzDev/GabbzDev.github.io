@@ -56,25 +56,53 @@ function SceneReadiness() {
 
     let cancelled = false;
     let frame: number | undefined;
+    const perspective = camera as THREE.PerspectiveCamera;
+
+    const syncProjectionAndCompile = () => {
+      if (cancelled || !loadsFinished(useProgress.getState())) return false;
+      gl.setSize(width, height, false);
+      perspective.aspect = width / height;
+      perspective.updateProjectionMatrix();
+      try {
+        gl.compile(scene, camera);
+      } catch (error) {
+        console.error('Failed to compile the initial WebGL scene', error);
+        return false;
+      }
+      return true;
+    };
+
+    const isAspectAligned = () => {
+      const { clientWidth, clientHeight } = gl.domElement;
+      if (clientWidth <= 0 || clientHeight <= 0) return false;
+      return Math.abs(clientWidth / clientHeight - perspective.aspect) < 0.01;
+    };
+
     void document.fonts.ready.then(() => {
       if (cancelled) return;
       frame = requestAnimationFrame(() => {
-        if (!loadsFinished(useProgress.getState())) return;
-        try {
-          const perspective = camera as THREE.PerspectiveCamera;
-          perspective.aspect = width / height;
-          perspective.updateProjectionMatrix();
-          gl.compile(scene, camera);
-        } catch (error) {
-          console.error('Failed to compile the initial WebGL scene', error);
-          return;
-        }
+        if (!syncProjectionAndCompile()) return;
 
-        frame = requestAnimationFrame(() => {
-          frame = requestAnimationFrame(() => {
-            if (loadsFinished(useProgress.getState())) usePortfolioStore.getState().setSceneReady(true);
-          });
-        });
+        let stableFrames = 0;
+        const waitStableFrames = () => {
+          if (cancelled || !loadsFinished(useProgress.getState())) return;
+          if (isAspectAligned()) {
+            stableFrames += 1;
+          } else {
+            gl.setSize(width, height, false);
+            perspective.aspect = width / height;
+            perspective.updateProjectionMatrix();
+            stableFrames = 0;
+          }
+
+          if (stableFrames >= 3) {
+            usePortfolioStore.getState().setSceneReady(true);
+            return;
+          }
+          frame = requestAnimationFrame(waitStableFrames);
+        };
+
+        frame = requestAnimationFrame(waitStableFrames);
       });
     });
 
@@ -88,13 +116,13 @@ function SceneReadiness() {
 }
 
 const white = new THREE.Color('#ffffff');
-const midnight = new THREE.Color('#09111f');
+const midnight = new THREE.Color('#06090F');
 const nightSrgb = midnight.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
-const sky = new THREE.Color('#142442');
+const sky = new THREE.Color('#111824');
 const dayGround = new THREE.Color('#dde3ee');
-const ground = new THREE.Color('#070d18');
-const moon = new THREE.Color('#5b8cff');
-const contact = new THREE.Color('#020612');
+const ground = new THREE.Color('#04060A');
+const moon = new THREE.Color('#6C7E99');
+const contact = new THREE.Color('#020305');
 
 function StudioLights() {
   const hemi = useRef<THREE.HemisphereLight>(null!);
@@ -147,7 +175,7 @@ function StudioLights() {
         shadow-bias={-0.00018}
       />
       <directionalLight ref={fill} position={[5, 4, -3]} color="#d7e7ff" intensity={0.75} />
-      <ContactShadows ref={shadows} position={[0, -0.01, 0]} color="#020612"
+      <ContactShadows ref={shadows} position={[0, -0.01, 0]} color="#020305"
         opacity={0.34} scale={18} blur={2.2} far={6} />
     </>
   );
@@ -157,10 +185,11 @@ function StageContent() {
   const orbit = usePortfolioStore((state) => state.isOrbitEnabled);
 
   return (
-    <div className="fixed inset-0 h-full w-full transition-none" data-orbit={orbit}>
+    <div className="relative h-full w-full transition-none" data-orbit={orbit}>
       <Canvas
         shadows
         dpr={[1, 2]}
+        resize={{ debounce: 0, scroll: false }}
         camera={{ position: INITIAL_CAMERA_POSITION, fov: 40, near: 0.1, far: 100 }}
         gl={{
           antialias: true,

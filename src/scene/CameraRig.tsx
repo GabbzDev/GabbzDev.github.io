@@ -92,6 +92,10 @@ export function CameraRig() {
     const delta = Math.min(elapsed, 0.05);
     const { activeStep } = state;
     const aspect = Math.max(0.05, size.width / Math.max(size.height, 1));
+    if (camera instanceof PerspectiveCamera && Math.abs(camera.aspect - aspect) > 1e-4) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
     const halfFov = MathUtils.degToRad(camera instanceof PerspectiveCamera ? camera.getEffectiveFOV() : 40) / 2;
     const {
       position, target, goalPosition, goalTarget, offset,

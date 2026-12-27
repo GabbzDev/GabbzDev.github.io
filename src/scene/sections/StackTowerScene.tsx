@@ -24,42 +24,54 @@ const DARK_STEEL = '#657180';
 
 function LayerLabels({ layer }: { layer: StackLayer }) {
   const locale = usePortfolioStore((state) => state.locale);
+  const theme = usePortfolioStore((state) => state.theme);
   const localized = TRANSLATIONS[locale].step2.stackLayers[layer.id];
-  const ink = layer.id === 'languages' ? '#30240a' : '#fff';
+  const isLightYellow = layer.id === 'languages' && theme === 'light';
+  const ink = isLightYellow ? '#1c1505' : '#ffffff';
   const technologies = localized.items.join(' · ');
+
   return (
-    <group position={[0, 0, FRONT + 0.025]}>
+    <group position={[0, 0, FRONT + 0.028]}>
       <Text
-        position-y={0.738}
-        fontSize={0.31}
+        position-y={0.89}
+        fontSize={0.32}
         fontWeight={700}
-        outlineWidth="2%"
-        outlineColor={ink}
+        outlineWidth={isLightYellow ? '1.5%' : 0.014}
+        outlineColor={isLightYellow ? ink : '#0f172a'}
+        outlineOpacity={isLightYellow ? 1 : 0.38}
         color={ink}
         anchorX="center"
         anchorY="middle"
-        maxWidth={4.54}
+        maxWidth={4.6}
         textAlign="center"
-        sdfGlyphSize={64}
+        sdfGlyphSize={128}
       >
         {localized.title}
+        <meshBasicMaterial color={ink} toneMapped={false} />
       </Text>
       <Text
-        position-y={0.37}
-        fontSize={0.189}
-        lineHeight={1.12}
+        position-y={0.41}
+        fontSize={0.23}
+        fontWeight={600}
+        lineHeight={1.18}
+        letterSpacing={0.015}
+        outlineWidth={isLightYellow ? 0 : 0.01}
+        outlineColor="#0f172a"
+        outlineOpacity={0.38}
         color={ink}
         anchorX="center"
         anchorY="middle"
-        maxWidth={4.46}
+        maxWidth={4.62}
         textAlign="center"
-        sdfGlyphSize={64}
+        sdfGlyphSize={128}
       >
         {technologies}
+        <meshBasicMaterial color={ink} toneMapped={false} />
       </Text>
     </group>
   );
 }
+
 
 function TowerLayer({
   layer, index, clock,

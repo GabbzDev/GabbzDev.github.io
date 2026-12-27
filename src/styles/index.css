@@ -42,24 +42,24 @@
 
 :root.dark {
   color-scheme: dark;
-  --surface: #09111f;
-  --panel: #101b30;
-  --surface-subtle: #172542;
+  --surface: #06090F;
+  --panel: #0C1018;
+  --surface-subtle: #121824;
   --language-panel: var(--panel);
   --language-ink: var(--ink-secondary);
   --success-edge: var(--border-subtle);
   --success-panel: var(--surface-subtle);
   --success-ink: var(--ink-primary);
-  --ink-primary: #f1f5f9;
-  --ink-secondary: #94a3b8;
-  --border-subtle: #223557;
-  --lego-yellow: #ff7a1a;
-  --lego-yellow-hover: #ff9240;
+  --ink-primary: #F1F5F9;
+  --ink-secondary: #94A3B8;
+  --border-subtle: #1A2230;
+  --lego-yellow: #FF7A1A;
+  --lego-yellow-hover: #FF9240;
   --accent-stud: #ff9240;
   --accent-highlight: #ffb366;
   --accent-edge: #d3681b;
   --accent-shadow: #924310;
-  --active-wash: #172542;
+  --active-wash: #121824;
   --active-edge: var(--lego-yellow);
 }
 
@@ -251,8 +251,8 @@
 .dark .studio-card details[open] > summary { background-color: var(--surface-subtle); }
 .dark .theme-switch, .dark .nav-link[aria-current="location"] { color: var(--lego-yellow); }
 .dark :focus-visible { outline-color: var(--accent-highlight); }
-.dark :is(input, textarea) { border-color: #637693; }
-.dark .studio-card { box-shadow: 0 14px 40px -14px rgb(3 9 21 / 38%); }
+.dark :is(input, textarea) { border-color: #2A3548; }
+.dark .studio-card { box-shadow: 0 14px 40px -14px rgb(2 3 5 / 48%); }
 .dark #mobile-navigation [aria-current="location"] { color: var(--lego-yellow); }
 
 :where(html, body, .studio-stage, .studio-card, header, nav, main, a, button, input, textarea,

@@ -2,8 +2,8 @@ import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { ThreeElements } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Vector2 } from 'three';
-import type { Group } from 'three';
+import { MathUtils, Vector2 } from 'three';
+import type { Group, PointLight } from 'three';
 import { EXPERIENCES } from '../../data/experience';
 import type { ExperienceItem } from '../../data/experience';
 import { PROFILE } from '../../data/profile';
@@ -153,6 +153,34 @@ function JourneyEmblem({ experience, position }: { experience: ExperienceItem; p
   );
 }
 
+function MinifigFrontLight() {
+  const light = useRef<PointLight>(null);
+  const strength = useRef(usePortfolioStore.getState().theme === 'dark' ? 1 : 0);
+
+  useFrame((_, delta) => {
+    if (!light.current) return;
+    const target = usePortfolioStore.getState().theme === 'dark' ? 1 : 0;
+    const next = MathUtils.damp(strength.current, target, 10, delta);
+    strength.current = Math.abs(next - target) < 0.001 ? target : next;
+    light.current.intensity = 6.5 * strength.current;
+  });
+
+  return (
+    <>
+      <LegoLightFixture variant="flood" position={[1.92, 0, 1.56]} rotation-y={-0.75} scale={0.76} />
+      <pointLight
+        ref={light}
+        position={[1.55, 2.05, 1.95]}
+        color="#ff9438"
+        intensity={0}
+        decay={2}
+        distance={8}
+        castShadow={false}
+      />
+    </>
+  );
+}
+
 export function TimelineScene(props: ThreeElements['group']) {
   return (
     <group {...props}>
@@ -164,6 +192,7 @@ export function TimelineScene(props: ThreeElements['group']) {
         {[-1, 0, 1].map((x) => (
           <LegoLightFixture key={x} variant="stud" position={[x, 0, Math.sqrt(2.48 ** 2 - x ** 2)]} />
         ))}
+        <MinifigFrontLight />
         <ProceduralBrick width={1} depth={1} height={0.16} flatTop color="#1e64c8" position={[1.1, 0, 0.8]} />
         <ProceduralMinifig pose="waving" position={[1.1, 0.16, 0.8]} rotation-y={0.24} />
         {EXPERIENCES.map((experience) => {
