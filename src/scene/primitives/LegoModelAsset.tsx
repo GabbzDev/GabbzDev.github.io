@@ -5,13 +5,13 @@ import type { AnimationAction, Material, Mesh, Object3D } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { prefersReducedMotion, useStopMotionFrame } from '../animation/stopMotion';
 import { configureModelLoader } from '../models/loadModel';
-import type { MinifigAbsFinish } from './legoMetrics';
+import type { MINIFIG_ABS_FINISH } from './legoMetrics';
 
 export interface LegoModelAssetProps {
   url: string;
   isExploded?: boolean;
   animationName?: string;
-  absFinish?: MinifigAbsFinish;
+  absFinish?: typeof MINIFIG_ABS_FINISH;
 }
 
 const projectAbsMaps: Material['onBeforeCompile'] = (shader) => {
@@ -25,8 +25,8 @@ const projectAbsMaps: Material['onBeforeCompile'] = (shader) => {
     #ifdef USE_CLEARCOAT_ROUGHNESSMAP
       vClearcoatRoughnessMapUv = absUv;
     #endif
-    #ifdef USE_NORMALMAP
-      vNormalMapUv = absUv;
+    #ifdef USE_BUMPMAP
+      vBumpMapUv = absUv;
     #endif
   `);
 };
@@ -44,23 +44,22 @@ function prepareModel(scene: Group, absFinish?: LegoModelAssetProps['absFinish']
     const material = original.clone();
     if (absFinish && material instanceof MeshStandardMaterial && !material.emissiveMap
       && material.emissive.r === 0 && material.emissive.g === 0 && material.emissive.b === 0) {
-      // Preserve material.map (face/outfit albedo textures) untouched; apply only roughness/clearcoat/normal maps.
-      const { roughnessMap, clearcoatRoughnessMap, normalMap, normalScale } = absFinish;
+      // Preserve material.map (face/outfit albedo textures) untouched; apply only roughness/clearcoat/bump maps.
+      const { roughnessMap, bumpMap } = absFinish;
       if (roughnessMap) {
         material.roughnessMap = roughnessMap;
         material.roughness = absFinish.roughness;
         if (material instanceof MeshPhysicalMaterial) {
           material.clearcoat = absFinish.clearcoat;
-          material.clearcoatRoughnessMap = clearcoatRoughnessMap;
+          material.clearcoatRoughnessMap = absFinish.clearcoatRoughnessMap;
           material.clearcoatRoughness = absFinish.clearcoatRoughness;
         }
       }
-      if (normalMap) {
-        material.bumpMap = null;
-        material.normalMap = normalMap;
-        material.normalScale.copy(normalScale);
+      if (bumpMap) {
+        material.bumpMap = bumpMap;
+        material.bumpScale = absFinish.bumpScale;
       }
-      if (projectMaps && (roughnessMap || normalMap)) {
+      if (projectMaps && (roughnessMap || bumpMap)) {
         material.onBeforeCompile = projectAbsMaps;
         material.customProgramCacheKey = () => 'minifig-projected-abs';
       }

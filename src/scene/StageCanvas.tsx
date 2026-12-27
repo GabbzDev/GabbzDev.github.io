@@ -8,7 +8,7 @@ import { usePortfolioStore } from '../store/usePortfolioStore';
 import type { PortfolioStep } from '../store/usePortfolioStore';
 import { AnimationStepContext, stepTime } from './animation/stopMotion';
 import { CameraRig, INITIAL_CAMERA_POSITION } from './CameraRig';
-import { getAllAbsImperfectionTextures } from './primitives/absImperfections';
+import { getAbsImperfectionMaps } from './primitives/absImperfections';
 import { HeroScene } from './sections/HeroScene';
 import { ProjectHubScene } from './sections/ProjectHubScene';
 import { StackTowerScene } from './sections/StackTowerScene';
@@ -87,7 +87,12 @@ function syncTroikaTexts(root: THREE.Object3D): Promise<void> {
 }
 
 function warmUpSceneTextures(gl: THREE.WebGLRenderer, root: THREE.Scene) {
-  const textures = new Set<THREE.Texture>(getAllAbsImperfectionTextures());
+  const textures = new Set<THREE.Texture>();
+  for (const surface of ['procedural', 'minifig'] as const) {
+    const { roughnessMap, bumpMap } = getAbsImperfectionMaps(surface);
+    if (roughnessMap) textures.add(roughnessMap);
+    if (bumpMap) textures.add(bumpMap);
+  }
   if (root.environment) textures.add(root.environment);
   if (root.background instanceof THREE.Texture) textures.add(root.background);
 
