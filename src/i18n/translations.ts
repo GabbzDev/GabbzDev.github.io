@@ -43,8 +43,6 @@ export interface PortfolioTranslations {
     languageSwitchAria: string;
   };
   common: {
-    stepPrefix: string;
-    interactivePill: string;
     scrollCue: string;
     loading3d: string;
     webglFallback: string;
@@ -148,8 +146,6 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       languageSwitchAria: 'Alternar idioma entre Português e Inglês',
     },
     common: {
-      stepPrefix: 'PASSO',
-      interactivePill: '3D • INTERATIVO',
       scrollCue: 'ROLE PARA...',
       loading3d: 'Carregando visualização 3D…',
       webglFallback: 'Visualização 3D indisponível neste navegador.',
@@ -393,8 +389,6 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       languageSwitchAria: 'Switch language between Portuguese and English',
     },
     common: {
-      stepPrefix: 'STEP',
-      interactivePill: '3D • INTERACTIVE',
       scrollCue: 'SCROLL TO...',
       loading3d: 'Loading 3D viewport…',
       webglFallback: '3D viewport is unavailable in this browser.',

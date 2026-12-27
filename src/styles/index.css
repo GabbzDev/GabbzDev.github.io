@@ -50,6 +50,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: auto;
+    scrollbar-gutter: stable;
   }
 
   body {
@@ -95,6 +96,9 @@
 
   .stage-art {
     visibility: hidden;
+    /* Keep the fixed Canvas within the stage slot before scroll sync runs. */
+    transform: translate3d(0, 0, 0);
+    transition: none;
   }
 
   .stage-art canvas {
@@ -138,8 +142,16 @@
     @apply font-mono text-xs font-semibold tracking-[0.1em];
   }
 
+  .editorial-label {
+    @apply inline-flex items-center gap-2 font-mono text-[11px] leading-snug font-semibold tracking-wider text-ink-secondary uppercase;
+  }
+
+  .editorial-pin {
+    @apply size-[6px] shrink-0 bg-lego-yellow;
+  }
+
   .tech-tag {
-    @apply rounded-full border border-gray-200/80 bg-white/90 px-2.5 py-1 font-mono text-[10px] leading-tight text-ink-secondary;
+    @apply border-l border-gray-300 pl-2 font-mono text-[11px] leading-snug text-ink-secondary;
   }
 
   .nav-link[aria-current="location"] {

@@ -3,7 +3,6 @@ import { PROFILE } from '../../data/profile';
 import { PROJECTS } from '../../data/projects';
 import { useTranslations } from '../../i18n/useTranslations';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
-import { InteractivePill } from '../layout/InteractivePill';
 import { LegoButton } from '../layout/LegoButton';
 import { StageControlButton } from '../layout/StageControlButton';
 import { StepBadge } from '../layout/StepBadge';
@@ -39,7 +38,8 @@ export function Step03Projects() {
           <StepBadge step={3} label={step3.badge} />
           <h2 id="projects-title" className="chapter-title mt-4">{step3.title}</h2>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <p className="rounded-full border border-[#F0D275] bg-[#FFF7D6] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider">
+            <p className="editorial-label">
+              <span aria-hidden="true" className="editorial-pin" />
               {counter}
             </p>
             {(localizedProject?.stack ?? project?.stack)?.map((item) => (
@@ -50,7 +50,6 @@ export function Step03Projects() {
 
         <div className="stage-card-grid mt-5 grid gap-5 lg:items-center xl:gap-x-8">
           <div className="flex min-w-0 flex-col items-center lg:col-start-2 lg:row-start-1">
-            <InteractivePill />
             <div data-stage-window className="stage-window w-full" />
             <div className="flex flex-wrap justify-center gap-2 lg:hidden">
               <StageControlButton control="explode" label={common.controls.explodeBuild} />
@@ -134,7 +133,8 @@ export function Step03Projects() {
                   </LegoButton>
                 )}
                 {!project?.demoUrl && (project ? (
-                  <span className="rounded-lg border border-dashed border-gray-300 px-3 py-2 text-xs font-semibold text-ink-secondary">
+                  <span className="editorial-label">
+                    <span aria-hidden="true" className="editorial-pin" />
                     {step3.inDevelopment}
                   </span>
                 ) : (

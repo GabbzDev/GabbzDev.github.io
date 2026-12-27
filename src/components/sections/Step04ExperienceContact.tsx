@@ -1,27 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import gsap from 'gsap';
-import { Download, Gamepad2, Github, Glasses, Linkedin, Mail, MessageCircle, Send, ShieldCheck } from 'lucide-react';
+import { Download, Github, Linkedin, Mail, MessageCircle, Send } from 'lucide-react';
 import { EXPERIENCES } from '../../data/experience';
 import { PROFILE } from '../../data/profile';
 import { useTranslations } from '../../i18n/useTranslations';
-import { BrickMark } from '../layout/BrickMark';
 import { CV_URL } from '../layout/FixedHeader';
-import { InteractivePill } from '../layout/InteractivePill';
 import { LegoButton } from '../layout/LegoButton';
 import { StageControlButton } from '../layout/StageControlButton';
 import { StepBadge } from '../layout/StepBadge';
 
 const contact = PROFILE.contact;
 const mailAddress = 'mailto:' + contact.email;
-
-const timelineIcons = {
-  'undb-software-house': Glasses,
-  lasete: ShieldCheck,
-  kodland: Gamepad2,
-} as const;
-
-type ExperienceId = keyof typeof timelineIcons;
 
 type Feedback =
   | { kind: 'idle' | 'sending' | 'sent' }
@@ -204,8 +194,7 @@ export function Step04ExperienceContact() {
         </header>
 
         <div className="mx-auto mt-5 flex max-w-2xl flex-col items-center">
-          <InteractivePill />
-          <div data-stage-window className="stage-window w-full" />
+          <div data-stage-window className="stage-window w-full max-lg:h-[clamp(280px,52svh,400px)]" />
           <div className="flex justify-center gap-4">
             <StageControlButton control="orbit" />
             <StageControlButton control="reset" />
@@ -220,8 +209,7 @@ export function Step04ExperienceContact() {
             </div>
             <ol ref={timelineRef} aria-labelledby="timeline-title" className="grid gap-5 lg:gap-4">
               {EXPERIENCES.map((item) => {
-                const expId = item.id as ExperienceId;
-                const Icon = timelineIcons[expId];
+                const expId = item.id as keyof typeof step4.timelineBadges;
                 const badgeLabel = step4.timelineBadges[expId];
                 const localized = step4.experiences[expId];
                 return (
@@ -230,13 +218,10 @@ export function Step04ExperienceContact() {
                     <article className={'studio-card col-start-2 lg:row-start-1 ' + (item.side === 'left' ? 'lg:col-start-1' : 'lg:col-start-3')}>
                       <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3">
                         <span className="font-mono text-[11px] font-medium tabular-nums text-ink-secondary">{localized.period}</span>
-                        {Icon && (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200/80 bg-slate-50 px-2 py-1 text-[11px] font-semibold">
-                            <BrickMark className="size-4" />
-                            <Icon size={13} aria-hidden="true" style={{ color: item.accentColor }} />
-                            {badgeLabel}
-                          </span>
-                        )}
+                        <span className="editorial-label">
+                          <span aria-hidden="true" className="editorial-pin" style={{ backgroundColor: item.accentColor }} />
+                          {badgeLabel}
+                        </span>
                       </div>
                       <h4 className="mt-3 text-lg font-extrabold">{localized.role}</h4>
                       <p className="mt-0.5 text-sm font-semibold">{localized.organization}{localized.location && ' · ' + localized.location}</p>

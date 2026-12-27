@@ -27,14 +27,14 @@ function LocaleSwitch({ className = '' }: { className?: string }) {
       role="group"
       aria-label={t.header.languageSwitchAria}
       className={
-        'relative inline-grid h-9 w-[86px] shrink-0 grid-cols-2 items-center rounded-full border border-gray-800/15 bg-[#1F2937] p-0.5 font-mono text-[11px] font-bold shadow-inner ' +
+        'relative inline-grid h-9 w-[86px] shrink-0 grid-cols-2 items-center rounded-lg border border-gray-800/15 bg-[#1F2937] p-0.5 font-mono text-[11px] font-bold shadow-inner ' +
         className
       }
     >
       <span
         aria-hidden="true"
         className={
-          'pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-lego-yellow shadow-sm transition-transform duration-200 ease-out ' +
+          'pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-lego-yellow shadow-sm transition-transform duration-200 ease-out ' +
           (locale === 'en' ? 'translate-x-full' : 'translate-x-0')
         }
       />
@@ -48,7 +48,7 @@ function LocaleSwitch({ className = '' }: { className?: string }) {
             aria-label={code === 'pt' ? 'Português' : 'English'}
             onClick={() => select(code)}
             className={
-              'relative z-10 flex h-full w-full cursor-pointer items-center justify-center rounded-full uppercase tracking-wider transition-colors duration-200 ' +
+              'relative z-10 flex h-full w-full cursor-pointer items-center justify-center rounded-md uppercase tracking-wider transition-colors duration-200 ' +
               (active ? 'text-[#111827]' : 'text-gray-300 hover:text-white')
             }
           >

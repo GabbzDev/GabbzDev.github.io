@@ -3,7 +3,6 @@ import gsap from 'gsap';
 import { ChevronDown } from 'lucide-react';
 import { STACK_LAYERS } from '../../data/stack';
 import { useTranslations } from '../../i18n/useTranslations';
-import { InteractivePill } from '../layout/InteractivePill';
 import { StageControlButton } from '../layout/StageControlButton';
 import { StepBadge } from '../layout/StepBadge';
 
@@ -37,7 +36,6 @@ export function Step02Stack() {
 
         <div className="stage-card-grid relative mt-5 grid gap-5 lg:items-center xl:gap-8">
           <div id="stack" className="row-start-1 flex min-w-0 flex-col items-center lg:col-start-2">
-            <InteractivePill />
             <div data-stage-window className="stage-window w-full" />
             <div className="flex justify-center gap-4">
               <StageControlButton control="orbit" />

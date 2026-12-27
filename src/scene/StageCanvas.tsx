@@ -48,10 +48,11 @@ function loadsFinished({ active, progress, loaded, total }: ReturnType<typeof us
 
 function SceneReadiness() {
   const assetsReady = useProgress(loadsFinished);
-  const { gl, scene, camera } = useThree();
+  const { gl, scene, camera, size } = useThree();
+  const { width, height } = size;
 
   useEffect(() => {
-    if (!assetsReady || usePortfolioStore.getState().isSceneReady) return;
+    if (!assetsReady || width <= 0 || height <= 0 || usePortfolioStore.getState().isSceneReady) return;
 
     let cancelled = false;
     let frame: number | undefined;
@@ -60,6 +61,9 @@ function SceneReadiness() {
       frame = requestAnimationFrame(() => {
         if (!loadsFinished(useProgress.getState())) return;
         try {
+          const perspective = camera as THREE.PerspectiveCamera;
+          perspective.aspect = width / height;
+          perspective.updateProjectionMatrix();
           gl.compile(scene, camera);
         } catch (error) {
           console.error('Failed to compile the initial WebGL scene', error);
@@ -78,7 +82,7 @@ function SceneReadiness() {
       cancelled = true;
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [assetsReady, camera, gl, scene]);
+  }, [assetsReady, camera, gl, height, scene, width]);
 
   return null;
 }
@@ -87,7 +91,7 @@ function StageContent() {
   const orbit = usePortfolioStore((state) => state.isOrbitEnabled);
 
   return (
-    <div className="relative h-full w-full" data-orbit={orbit}>
+    <div className="fixed inset-0 h-full w-full transition-none" data-orbit={orbit}>
       <Canvas
         shadows
         dpr={[1, 2]}
