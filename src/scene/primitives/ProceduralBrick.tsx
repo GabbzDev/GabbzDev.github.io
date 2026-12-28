@@ -7,15 +7,19 @@ import {
   ABS_FINISH, BRICK_HEIGHT, CLEAN_ABS_FINISH, SEAM_GAP, STUD_HEIGHT, STUD_PITCH, STUD_RADIUS,
 } from './legoMetrics';
 
+// Chamfered molded stud: beveled outer edge, a raised rim that catches speculars
+// and a shallow recessed center.
 export const studGeometry = new LatheGeometry([
   new Vector2(0, 0),
   new Vector2(STUD_RADIUS, 0),
-  new Vector2(STUD_RADIUS, STUD_HEIGHT - 0.028),
-  new Vector2(STUD_RADIUS - 0.006, STUD_HEIGHT - 0.012),
-  new Vector2(STUD_RADIUS - 0.017, STUD_HEIGHT - 0.003),
-  new Vector2(STUD_RADIUS - 0.027, STUD_HEIGHT),
-  new Vector2(0, STUD_HEIGHT),
-], 24);
+  new Vector2(STUD_RADIUS, STUD_HEIGHT - 0.032),
+  new Vector2(STUD_RADIUS - 0.005, STUD_HEIGHT - 0.018),
+  new Vector2(STUD_RADIUS - 0.014, STUD_HEIGHT - 0.006),
+  new Vector2(STUD_RADIUS - 0.028, STUD_HEIGHT),
+  new Vector2(STUD_RADIUS - 0.054, STUD_HEIGHT),
+  new Vector2(STUD_RADIUS - 0.064, STUD_HEIGHT - 0.009),
+  new Vector2(0, STUD_HEIGHT - 0.009),
+], 28);
 
 type ProceduralBrickProps = ThreeElements['group'] & {
   width?: number;
@@ -81,18 +85,29 @@ export function ProceduralBrick({
     mesh.computeBoundingSphere();
   }, [bodyHeight, depth, flatTop, width]);
 
+  // Tiles get a recessed lip around the bottom perimeter, like a smooth tile on plates.
+  const grooveHeight = flatTop ? Math.min(0.045, bodyHeight * 0.24) : 0;
+  const bodyWidth = width * STUD_PITCH - SEAM_GAP;
+  const bodyDepth = depth * STUD_PITCH - SEAM_GAP;
+  const upperHeight = bodyHeight - grooveHeight;
+
   return (
     <group {...groupProps}>
       <RoundedBox
-        args={[width * STUD_PITCH - SEAM_GAP, bodyHeight, depth * STUD_PITCH - SEAM_GAP]}
-        position-y={bodyHeight / 2}
-        radius={0.035}
+        args={[bodyWidth, upperHeight, bodyDepth]}
+        position-y={grooveHeight + upperHeight / 2}
+        radius={Math.min(0.04, upperHeight * 0.45)}
         smoothness={2}
         bevelSegments={2}
         material={material}
         castShadow={opaque}
         receiveShadow
       />
+      {flatTop && (
+        <mesh position-y={grooveHeight / 2} material={material} receiveShadow>
+          <boxGeometry args={[bodyWidth - 0.07, grooveHeight + 0.002, bodyDepth - 0.07]} />
+        </mesh>
+      )}
       {!flatTop && (
         <instancedMesh
           ref={studs}

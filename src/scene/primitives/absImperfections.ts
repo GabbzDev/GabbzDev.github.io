@@ -1,17 +1,46 @@
 import { CanvasTexture, NoColorSpace, RepeatWrapping } from 'three';
 
+/**
+ * Calibração do desgaste do plástico ABS.
+ *
+ * Todo o realismo vem exclusivamente da resposta de luz (roughnessMap,
+ * clearcoatRoughnessMap e bumpMap). Nenhum mapa de cor escuro é aplicado, então
+ * a saturação das cores LEGO e as estampas `material.map` da minifigura ficam
+ * intactas.
+ */
+export const ABS_WEAR_CONFIG = {
+  /** Profundidade/força dos arranhões no relevo (bumpMap). 0 = sem relevo, 1 = padrão. */
+  scratchIntensity: 1,
+  /** Quanto os riscos quebram o reflexo no roughnessMap. 0 = nada, 1 = risco fosco total. */
+  scratchGlossBreak: 1,
+  /** Força da marca de dedo macro no brilho (0 a 1). */
+  fingerprintStrength: 0.6,
+  /** Quantidade de micro-poeira/atrito no brilho. 0 = limpo, 1 = padrão, 2 = bem manuseado. */
+  microDustAmount: 1,
+  /** Rugosidade final do plástico limpo (~0.14 = ABS bem polido). */
+  cleanGloss: 0.14,
+  /** Escala macro do mapa nos blocos procedurais; menor = menos repetição em grade. */
+  proceduralUvRepeat: 0.22,
+  /** Multiplicador escalar de `roughness` no material (o mapa guarda o valor / este escalar). */
+  roughnessScale: 0.92,
+  /** Rugosidade final no fundo de um risco (fosco). */
+  scratchRoughness: 0.78,
+  /** Rugosidade final de oleosidade da digital. */
+  fingerprintRoughness: 0.36,
+  /** Rugosidade final dos pontinhos de poeira. */
+  dustRoughness: 0.56,
+};
+
 const SIZE = 1024;
 const ANISOTROPY = 16;
-const POLISHED_GRAY = 49;
 const BUMP_BASE = 128;
 const TAU = Math.PI * 2;
-// RoundedBox uses local units for UVs. One tile spans 4.55 units, or 5.68 studs.
-const PROCEDURAL_REPEAT = 0.22;
 
 const WEAR_CLUSTERS = [
-  { x: 245, y: 336, radius: 171 },
-  { x: 651, y: 152, radius: 118 },
-  { x: 805, y: 702, radius: 167 },
+  { x: 245, y: 336, radius: 171, angle: 0.5 },
+  { x: 651, y: 152, radius: 118, angle: -0.7 },
+  { x: 805, y: 702, radius: 167, angle: 2.2 },
+  { x: 160, y: 860, radius: 130, angle: 1.3 },
 ];
 
 interface AbsImperfectionMaps {
@@ -23,63 +52,13 @@ const EMPTY_MAPS: AbsImperfectionMaps = { roughnessMap: null, bumpMap: null };
 let maps: { procedural: AbsImperfectionMaps; minifig: AbsImperfectionMaps } | undefined;
 
 function gray(value: number, alpha = 1) {
-  return `rgba(${value}, ${value}, ${value}, ${alpha})`;
+  const tone = Math.max(0, Math.min(255, Math.round(value)));
+  return `rgba(${tone}, ${tone}, ${tone}, ${alpha})`;
 }
 
-function drawFingerprint(roughness: CanvasRenderingContext2D) {
-  const radius = 344;
-  // Repeat the same partial contact across the horizontal seam.
-  for (const x of tilePositions(22, radius)) {
-    roughness.save();
-    roughness.translate(x, 356);
-    roughness.rotate(-1.37);
-    roughness.scale(1, 0.49);
-
-    const film = roughness.createRadialGradient(-60, 30, 0, 0, 0, radius);
-    film.addColorStop(0, gray(132, 0.88));
-    film.addColorStop(0.24, gray(132, 0.72));
-    film.addColorStop(0.58, gray(116, 0.35));
-    film.addColorStop(1, gray(105, 0));
-    roughness.fillStyle = film;
-    roughness.fillRect(-radius, -radius, radius * 2, radius * 2);
-
-    const ridges = roughness.createRadialGradient(-radius * 0.24, radius * 0.09, 0, 0, 0, radius);
-    ridges.addColorStop(0, gray(145, 0.66));
-    ridges.addColorStop(0.54, gray(135, 0.46));
-    ridges.addColorStop(1, gray(105, 0));
-    roughness.strokeStyle = ridges;
-    for (let ridge = 15; ridge < radius; ridge += 10 + 1.4 * Math.sin(ridge * 0.09)) {
-      const start = -1.55 + 0.28 * Math.sin(ridge * 0.035);
-      const sweep = 4.45 - ridge / radius + 0.22 * Math.cos(ridge * 0.046);
-      roughness.lineWidth = 1.15 + 0.3 * Math.cos(ridge * 0.11);
-      roughness.beginPath();
-      roughness.ellipse(-radius * 0.24 + ridge * 0.17, radius * 0.09 - ridge * 0.08,
-        ridge, ridge * 0.9, ridge * 0.0012, start, start + sweep);
-      roughness.stroke();
-    }
-    roughness.restore();
-  }
-}
-
-function drawScuffs(roughness: CanvasRenderingContext2D, bump: CanvasRenderingContext2D) {
-  const scuffs = [[386, 648, 62, -0.64], [411, 659, 38, -0.16],
-    [713, 372, 47, 0.75], [701, 350, 29, 0.21], [118, 539, 37, -0.29]];
-  for (const [x, y, radius, angle] of scuffs) {
-    for (const context of [roughness, bump]) {
-      context.save();
-      context.translate(x, y);
-      context.rotate(angle);
-      context.scale(1, 0.42);
-      const tone = context === roughness ? 94 : 118;
-      const scuff = context.createRadialGradient(-radius * 0.25, radius * 0.09, 0, 0, 0, radius);
-      scuff.addColorStop(0, gray(tone, 0.32));
-      scuff.addColorStop(0.5, gray(tone, 0.13));
-      scuff.addColorStop(1, gray(tone, 0));
-      context.fillStyle = scuff;
-      context.fillRect(-radius, -radius, radius * 2, radius * 2);
-      context.restore();
-    }
-  }
+/** Converte a rugosidade final desejada no valor de texel (o material multiplica pelo escalar). */
+function texel(finalRoughness: number) {
+  return Math.min(255, (finalRoughness / ABS_WEAR_CONFIG.roughnessScale) * 255);
 }
 
 function tilePositions(value: number, margin: number) {
@@ -88,13 +67,48 @@ function tilePositions(value: number, margin: number) {
   return [value];
 }
 
+function drawFingerprint(roughness: CanvasRenderingContext2D) {
+  const { fingerprintStrength, cleanGloss, fingerprintRoughness } = ABS_WEAR_CONFIG;
+  if (fingerprintStrength <= 0) return;
+  const clean = texel(cleanGloss);
+  const oily = texel(fingerprintRoughness);
+  // Uma única digital parcial encostada na borda direita (~55% do tile).
+  const radius = 300;
+  for (const x of tilePositions(SIZE - 70, radius)) {
+    roughness.save();
+    roughness.translate(x, 596);
+    roughness.rotate(-0.46);
+    roughness.scale(1, 0.8);
+
+    const film = roughness.createRadialGradient(-30, 20, 0, 0, 0, radius);
+    film.addColorStop(0, gray(clean + (oily - clean) * 0.3, 0.3 * fingerprintStrength));
+    film.addColorStop(1, gray(clean, 0));
+    roughness.fillStyle = film;
+    roughness.fillRect(-radius, -radius, radius * 2, radius * 2);
+
+    for (let ridge = 10; ridge < radius; ridge += 8.6 + 0.9 * Math.sin(ridge * 0.11)) {
+      const fade = Math.pow(1 - ridge / radius, 0.75);
+      const start = 0.35 + 0.32 * Math.sin(ridge * 0.071);
+      const sweep = 4.9 - ridge / radius * 1.2 + 0.25 * Math.cos(ridge * 0.053);
+      roughness.strokeStyle = gray(clean + (oily - clean) * (0.7 + 0.3 * Math.cos(ridge * 0.2)),
+        0.8 * fade * fingerprintStrength);
+      roughness.lineWidth = 2.6 + 0.8 * Math.sin(ridge * 0.13);
+      roughness.beginPath();
+      roughness.ellipse(-ridge * 0.16 + 14, ridge * 0.07, ridge, ridge * 0.86, 0.08 * Math.sin(ridge * 0.05),
+        start, start + sweep);
+      roughness.stroke();
+    }
+    roughness.restore();
+  }
+}
+
 function strokeScratch(context: CanvasRenderingContext2D, length: number, curve: number,
-  width: number, grayValue: number, offset = 0) {
+  width: number, tone: number, offset = 0) {
   const fade = context.createLinearGradient(0, 0, length, 0);
-  fade.addColorStop(0, gray(grayValue, 0));
-  fade.addColorStop(0.23, gray(grayValue));
-  fade.addColorStop(0.71, gray(grayValue, 0.94));
-  fade.addColorStop(1, gray(grayValue, 0));
+  fade.addColorStop(0, gray(tone, 0));
+  fade.addColorStop(0.2, gray(tone));
+  fade.addColorStop(0.74, gray(tone, 0.95));
+  fade.addColorStop(1, gray(tone, 0));
   context.strokeStyle = fade;
   context.lineWidth = width;
   context.beginPath();
@@ -103,90 +117,148 @@ function strokeScratch(context: CanvasRenderingContext2D, length: number, curve:
   context.stroke();
 }
 
+function engraveScratch(roughness: CanvasRenderingContext2D, bump: CanvasRenderingContext2D,
+  x: number, y: number, angle: number, length: number, curve: number, width: number, strength: number) {
+  const { scratchGlossBreak, scratchIntensity, cleanGloss, scratchRoughness } = ABS_WEAR_CONFIG;
+  const clean = texel(cleanGloss);
+  const matte = texel(scratchRoughness);
+  const rough = clean + (matte - clean) * scratchGlossBreak * (0.62 + 0.38 * strength);
+  const groove = BUMP_BASE - 76 * scratchIntensity * (0.55 + 0.45 * strength);
+  const lip = BUMP_BASE + 44 * scratchIntensity * (0.55 + 0.45 * strength);
+  const margin = length + 6;
+
+  for (const tileX of tilePositions(x, margin)) {
+    for (const tileY of tilePositions(y, margin)) {
+      for (const context of [roughness, bump]) {
+        context.save();
+        context.translate(tileX, tileY);
+        context.rotate(angle);
+      }
+      strokeScratch(roughness, length, curve, width, rough);
+      strokeScratch(bump, length, curve, width * 0.7, lip, width * 0.85);
+      strokeScratch(bump, length, curve, width, groove);
+      roughness.restore();
+      bump.restore();
+    }
+  }
+}
+
 function drawScratches(roughness: CanvasRenderingContext2D, bump: CanvasRenderingContext2D, random: () => number) {
-  for (let index = 0; index < 440; index++) {
+  // ~318 riscos: 214 avulsos (curtos, arcos, longos finos) + 26 grupos de 4 riscos paralelos.
+  for (let index = 0; index < 214; index++) {
     let x = random() * SIZE;
     let y = random() * SIZE;
-    if (random() < 0.46) {
+    let angle = random() * TAU;
+    if (random() < 0.5) {
       const cluster = WEAR_CLUSTERS[Math.floor(random() * WEAR_CLUSTERS.length)];
       const direction = random() * TAU;
       const distance = Math.sqrt(random()) * cluster.radius;
       x = cluster.x + Math.cos(direction) * distance;
       y = cluster.y + Math.sin(direction) * distance * 0.72;
+      angle = cluster.angle + (random() - 0.5) * 1.1;
     }
-    const angle = random() * TAU;
-    const length = random() < 0.19 ? 34 + random() * 43 : 6 + random() * 25;
-    const curve = random() < 0.42 ? 0 : (random() - 0.5) * length * 0.64;
-    const width = 0.5 + random() * 0.9;
-    const intensity = random();
-    const margin = length + 3;
+    const kind = random();
+    let length: number;
+    let curve: number;
+    if (kind < 0.46) {
+      length = 7 + random() * 24;
+      curve = 0;
+    } else if (kind < 0.82) {
+      length = 22 + random() * 46;
+      const bend = (random() < 0.5 ? -1 : 1) * (0.22 + random() * 0.38);
+      curve = bend * length;
+    } else {
+      length = 48 + random() * 52;
+      curve = (random() - 0.5) * length * 0.25;
+    }
+    engraveScratch(roughness, bump, x, y, angle, length, curve, 0.8 + random() * 1.1, random());
+  }
 
-    for (const tileX of tilePositions(x, margin)) {
-      for (const tileY of tilePositions(y, margin)) {
-        for (const context of [roughness, bump]) {
-          context.save();
-          context.translate(tileX, tileY);
-          context.rotate(angle);
-        }
-        strokeScratch(roughness, length, curve, width, Math.round(185 + intensity * 55));
-        strokeScratch(bump, length, curve, width * 0.72, Math.round(167 + intensity * 28), width * 0.75);
-        strokeScratch(bump, length, curve, width, Math.round(83 - intensity * 38));
-        roughness.restore();
-        bump.restore();
-      }
+  for (let group = 0; group < 26; group++) {
+    const x = random() * SIZE;
+    const y = random() * SIZE;
+    const angle = random() * TAU;
+    const length = 18 + random() * 32;
+    const curve = (random() - 0.5) * length * 0.18;
+    const strength = random();
+    let spacing = 0;
+    for (let line = 0; line < 4; line++) {
+      spacing += 2.2 + random() * 2.4;
+      engraveScratch(roughness, bump,
+        x - Math.sin(angle) * spacing, y + Math.cos(angle) * spacing,
+        angle, length * (0.75 + random() * 0.4), curve, 0.8 + random() * 0.7, strength * (0.6 + random() * 0.4));
     }
   }
 }
 
-function drawSpecks(roughness: CanvasRenderingContext2D, bump: CanvasRenderingContext2D, random: () => number) {
-  for (let index = 0; index < 96; index++) {
-    const x = 5 + random() * (SIZE - 10);
-    const y = 5 + random() * (SIZE - 10);
+function drawDust(roughness: CanvasRenderingContext2D, bump: CanvasRenderingContext2D, random: () => number) {
+  const { microDustAmount, cleanGloss, dustRoughness } = ABS_WEAR_CONFIG;
+  if (microDustAmount <= 0) return;
+  const clean = texel(cleanGloss);
+  const dust = texel(dustRoughness);
+
+  // Regiões de micro-atrito de manuseio: véu levíssimo no brilho + fios curtos no relevo.
+  for (let index = 0; index < 20; index++) {
+    const x = random() * SIZE;
+    const y = random() * SIZE;
+    const radius = 42 + random() * 70;
     const angle = random() * TAU;
-    const fiber = random() < 0.19;
-    const size = fiber ? 4 + random() * 5 : 1 + random() * 2;
-    const opacity = 0.35 + random() * 0.35;
-    for (const context of [roughness, bump]) {
-      context.save();
-      context.translate(x, y);
-      context.rotate(angle);
-      const tone = gray(context === roughness ? 194 : 158, opacity);
-      context.beginPath();
-      context.moveTo(-size * 0.5, 0);
-      if (fiber) {
-        context.quadraticCurveTo(0, -size * 0.38, size * 0.5, size * 0.18);
-        context.lineWidth = 0.45;
-        context.strokeStyle = tone;
-        context.stroke();
-      } else {
-        context.lineTo(-size * 0.17, -size * 0.42);
-        context.lineTo(size * 0.48, -size * 0.12);
-        context.lineTo(size * 0.18, size * 0.37);
-        context.closePath();
-        context.fillStyle = tone;
-        context.fill();
+    for (const tileX of tilePositions(x, radius)) {
+      for (const tileY of tilePositions(y, radius)) {
+        roughness.save();
+        roughness.translate(tileX, tileY);
+        roughness.rotate(angle);
+        roughness.scale(1, 0.45);
+        const haze = roughness.createRadialGradient(0, 0, 0, 0, 0, radius);
+        haze.addColorStop(0, gray(clean + (dust - clean) * 0.5, 0.2 * Math.min(1.5, microDustAmount)));
+        haze.addColorStop(1, gray(clean, 0));
+        roughness.fillStyle = haze;
+        roughness.fillRect(-radius, -radius, radius * 2, radius * 2);
+        roughness.restore();
       }
-      context.restore();
+    }
+    bump.lineCap = 'round';
+    const hairs = Math.round(16 * microDustAmount);
+    for (let hair = 0; hair < hairs; hair++) {
+      const hx = x + (random() - 0.5) * radius * 1.6;
+      const hy = y + (random() - 0.5) * radius * 0.8;
+      const hairAngle = angle + (random() - 0.5) * 0.5;
+      const hairLength = 3 + random() * 5;
+      bump.strokeStyle = gray(BUMP_BASE + (random() < 0.5 ? -26 : 20), 0.55);
+      bump.lineWidth = 0.7;
+      bump.beginPath();
+      bump.moveTo(hx, hy);
+      bump.lineTo(hx + Math.cos(hairAngle) * hairLength, hy + Math.sin(hairAngle) * hairLength);
+      bump.stroke();
     }
   }
 
-  // A few shallow pits near the contact edges.
-  for (let index = 0; index < 14; index++) {
-    const x = 7 + random() * (SIZE - 14);
-    const y = (index % 2 ? 7 : SIZE - 40) + random() * 33;
-    const radius = 0.55 + random() * 0.65;
-    const pit = bump.createRadialGradient(x - 0.3, y, 0, x, y, radius + 0.7);
-    pit.addColorStop(0, gray(82, 0.8));
-    pit.addColorStop(0.58, gray(100, 0.76));
-    pit.addColorStop(0.78, gray(149, 0.55));
-    pit.addColorStop(1, gray(BUMP_BASE, 0));
-    bump.fillStyle = pit;
-    bump.fillRect(x - 2, y - 2, 4, 4);
-
-    roughness.fillStyle = gray(175, 0.64);
-    roughness.beginPath();
-    roughness.ellipse(x, y, radius, radius * 0.64, 0.3, 0, TAU);
-    roughness.fill();
+  // Pontinhos de poeira (1–2px) e fiapos minúsculos.
+  const specks = Math.round(210 * microDustAmount);
+  for (let index = 0; index < specks; index++) {
+    const x = 3 + random() * (SIZE - 6);
+    const y = 3 + random() * (SIZE - 6);
+    const fiber = random() < 0.12;
+    const alpha = 0.45 + random() * 0.45;
+    if (fiber) {
+      const angle = random() * TAU;
+      const length = 3 + random() * 4;
+      for (const context of [roughness, bump]) {
+        context.strokeStyle = context === roughness ? gray(dust, alpha) : gray(BUMP_BASE + 30, alpha * 0.8);
+        context.lineWidth = 0.7;
+        context.beginPath();
+        context.moveTo(x, y);
+        context.quadraticCurveTo(x + Math.cos(angle) * length * 0.5, y - length * 0.3,
+          x + Math.cos(angle) * length, y + Math.sin(angle) * length * 0.5);
+        context.stroke();
+      }
+    } else {
+      const size = 1 + random() * 1;
+      roughness.fillStyle = gray(dust, alpha);
+      roughness.fillRect(x, y, size, size);
+      bump.fillStyle = gray(BUMP_BASE + 24, alpha * 0.7);
+      bump.fillRect(x, y, size, size);
+    }
   }
 }
 
@@ -211,7 +283,7 @@ function createTexture(canvas: HTMLCanvasElement) {
 }
 
 function createMaps() {
-  const roughness = createSurface(POLISHED_GRAY);
+  const roughness = createSurface(texel(ABS_WEAR_CONFIG.cleanGloss));
   const bump = createSurface(BUMP_BASE);
   if (!roughness || !bump) return { procedural: EMPTY_MAPS, minifig: EMPTY_MAPS };
   let seed = 0x3f96a2bd;
@@ -221,15 +293,15 @@ function createMaps() {
   };
 
   drawFingerprint(roughness);
-  drawScuffs(roughness, bump);
+  drawDust(roughness, bump, random);
   drawScratches(roughness, bump, random);
-  drawSpecks(roughness, bump, random);
+  // Minifigura .glb: repeat (1, 1). Blocos procedurais: instância separada com escala macro.
   const roughnessMap = createTexture(roughness.canvas);
   const bumpMap = createTexture(bump.canvas);
   const proceduralRoughness = roughnessMap.clone();
   const proceduralBump = bumpMap.clone();
   for (const texture of [proceduralRoughness, proceduralBump]) {
-    texture.repeat.setScalar(PROCEDURAL_REPEAT);
+    texture.repeat.setScalar(ABS_WEAR_CONFIG.proceduralUvRepeat);
     texture.needsUpdate = true;
   }
   return {

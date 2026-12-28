@@ -1,9 +1,9 @@
 import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { RoundedBox, Text } from '@react-three/drei';
 import { useStopMotionFrame } from '../animation/stopMotion';
-import { Suspense, useRef } from 'react';
-import { MathUtils } from 'three';
-import type { Group } from 'three';
+import { Suspense, useLayoutEffect, useRef } from 'react';
+import { LatheGeometry, MathUtils, Matrix4, Vector2 } from 'three';
+import type { Group, InstancedMesh } from 'three';
 import { STACK_LAYERS } from '../../data/stack';
 import type { StackLayer } from '../../data/stack';
 import { TRANSLATIONS } from '../../i18n/translations';
@@ -21,6 +21,46 @@ const TOWER_X = -0.8;
 const FRONT = DEPTH * STUD_PITCH / 2;
 const STEEL = '#818a98';
 const DARK_STEEL = '#657180';
+
+// Technic pin: shaft with a flared cap at each end (axis is local Y).
+const PIN_GEOMETRY = new LatheGeometry([
+  new Vector2(0, -0.11), new Vector2(0.05, -0.11), new Vector2(0.052, -0.088), new Vector2(0.032, -0.082),
+  new Vector2(0.032, 0.082), new Vector2(0.052, 0.088), new Vector2(0.05, 0.11), new Vector2(0, 0.11),
+], 12);
+
+type PinAxis = 'x' | 'z';
+const PIN_POINTS: [number, number, number, PinAxis][] = [];
+for (const x of [-0.4, 0.4]) {
+  for (const z of [-0.8, 0.8]) {
+    for (const y of [PLATE_HEIGHT + 0.5, PLATE_HEIGHT + 1.45, 1.18]) PIN_POINTS.push([x, y, z, 'x']);
+  }
+}
+for (let rung = 0; rung < 6; rung++) {
+  for (const x of [-0.27, 0.27]) PIN_POINTS.push([x, PLATE_HEIGHT + 0.24 + rung * 0.34, 1.08, 'z']);
+}
+
+function TechnicPins() {
+  const pins = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = pins.current;
+    if (!mesh) return;
+    const matrix = new Matrix4();
+    PIN_POINTS.forEach(([x, y, z, axis], index) => {
+      if (axis === 'x') matrix.makeRotationZ(Math.PI / 2);
+      else matrix.makeRotationX(Math.PI / 2);
+      matrix.setPosition(x, y, z);
+      mesh.setMatrixAt(index, matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, []);
+
+  return (
+    <instancedMesh ref={pins} args={[PIN_GEOMETRY, undefined, PIN_POINTS.length]} castShadow>
+      <meshPhysicalMaterial color="#1e64c8" {...ABS_FINISH} />
+    </instancedMesh>
+  );
+}
 
 function LayerLabels({ layer }: { layer: StackLayer }) {
   const locale = usePortfolioStore((state) => state.locale);
@@ -119,6 +159,12 @@ function TowerLayer({
           />
         </group>
       ))}
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * 2.4, LAYER_HEIGHT / 2, FRONT - 0.001]}>
+          <boxGeometry args={[0.014, LAYER_HEIGHT - 0.12, 0.006]} />
+          <meshBasicMaterial color="#0f172a" transparent opacity={0.3} toneMapped={false} />
+        </mesh>
+      ))}
       <Suspense fallback={null}>
         <LayerLabels layer={layer} />
       </Suspense>
@@ -130,6 +176,7 @@ function Scaffold() {
   const platform = PLATE_HEIGHT * 7;
   return (
     <group position-x={3.2}>
+      <TechnicPins />
       {[-0.4, 0.4].map((x) => (
         <group key={x}>
           {[-0.8, 0.8].map((z) => (
@@ -138,6 +185,11 @@ function Scaffold() {
               <RoundedBox args={[0.13, platform - PLATE_HEIGHT, 0.13]} position-y={(platform - PLATE_HEIGHT) / 2} radius={0.025} castShadow receiveShadow>
                 <meshPhysicalMaterial color={STEEL} {...ABS_FINISH} />
               </RoundedBox>
+              {[0.55, platform - PLATE_HEIGHT - 0.05].map((y) => (
+                <RoundedBox key={y} args={[0.19, 0.06, 0.19]} position-y={y} radius={0.02} castShadow>
+                  <meshPhysicalMaterial color={DARK_STEEL} {...ABS_FINISH} />
+                </RoundedBox>
+              ))}
             </group>
           ))}
           <RoundedBox args={[0.11, 1.87, 0.11]} position={[x, 1.28, 0]} rotation-x={0.7} radius={0.02} castShadow>

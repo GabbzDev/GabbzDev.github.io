@@ -3,13 +3,13 @@ import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { MathUtils, Matrix4, Vector2 } from 'three';
+import { ExtrudeGeometry, MathUtils, Matrix4, Shape, Vector2 } from 'three';
 import type { Group, InstancedMesh, MeshBasicMaterial, Texture } from 'three';
 import type { Vec3Tuple } from '../../data/projects';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { HERO_DESK_MODEL_PATH } from '../models/registry';
 import { LegoModelSlot } from '../primitives/LegoModelSlot';
-import { ProceduralBrick } from '../primitives/ProceduralBrick';
+import { ProceduralBrick, studGeometry } from '../primitives/ProceduralBrick';
 import { ProceduralMinifig } from '../primitives/ProceduralMinifig';
 import { useStopMotionFrame } from '../animation/stopMotion';
 import { ABS_FINISH, BRICK_HEIGHT, PLATE_HEIGHT, SEAM_GAP, STUD_HEIGHT } from '../primitives/legoMetrics';
@@ -27,6 +27,24 @@ const SEAT_Y = 1.31;
 const CHAIR_X = -1.92;
 const CHAIR_Z = 1.42;
 const CHAIR_ANGLE = 2.68;
+
+const WOOD_GROOVE = '#a8835a';
+
+// LEGO "cheese slope" mouse: low at the front (-z), high at the palm (+z).
+const MOUSE_GEOMETRY = (() => {
+  const profile = new Shape();
+  profile.moveTo(-0.24, 0);
+  profile.lineTo(0.24, 0);
+  profile.lineTo(0.24, 0.04);
+  profile.quadraticCurveTo(-0.02, 0.16, -0.24, 0.12);
+  profile.lineTo(-0.24, 0);
+  const geometry = new ExtrudeGeometry(profile, {
+    depth: 0.3, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.014, bevelSegments: 2, curveSegments: 12,
+  });
+  geometry.translate(0, 0.014, -0.15);
+  geometry.rotateY(Math.PI / 2);
+  return geometry;
+})();
 
 const FLOATERS: { center: Vec3Tuple; color: string; width: number; depth: number; height: number }[] = [
   { center: [-4.62, 3.43, -0.65], color: '#f5c518', width: 2, depth: 1, height: PLATE_HEIGHT },
@@ -68,6 +86,41 @@ function AssemblyPart({
   return <group ref={group} position={at}>{children}</group>;
 }
 
+/** Drawer front: a plate under a tile with a visible seam, plus a 1x2 plate with a bar handle. */
+function DrawerFace({ height }: { height: number }) {
+  const total = height - 0.105;
+  const gap = 0.02;
+  const part = (total - gap) / 2;
+  const bottom = height / 2 - total / 2;
+  const handleY = height / 2;
+  return (
+    <>
+      <RoundedBox args={[2.23, part, 0.1]} position={[0, bottom + part / 2, 1.61]} radius={0.028} castShadow receiveShadow>
+        <meshPhysicalMaterial color={WOOD_LIGHT} {...ABS_FINISH} />
+      </RoundedBox>
+      <RoundedBox args={[2.23, part, 0.1]} position={[0, bottom + part * 1.5 + gap, 1.61]} radius={0.028} castShadow receiveShadow>
+        <meshPhysicalMaterial color={WOOD_LIGHT} {...ABS_FINISH} />
+      </RoundedBox>
+      <mesh position={[0, bottom + part + gap / 2, 1.604]}>
+        <boxGeometry args={[2.2, gap, 0.09]} />
+        <meshStandardMaterial color={WOOD_GROOVE} roughness={0.7} />
+      </mesh>
+      <RoundedBox args={[0.62, 0.07, 0.1]} position={[0, handleY, 1.71]} radius={0.024} castShadow>
+        <meshPhysicalMaterial color="#655144" {...ABS_FINISH} />
+      </RoundedBox>
+      {[-0.2, 0.2].map((x) => (
+        <RoundedBox key={x} args={[0.05, 0.05, 0.08]} position={[x, handleY, 1.79]} radius={0.015} castShadow>
+          <meshPhysicalMaterial color="#655144" {...ABS_FINISH} />
+        </RoundedBox>
+      ))}
+      <mesh position={[0, handleY, 1.84]} rotation-z={Math.PI / 2} castShadow>
+        <cylinderGeometry args={[0.032, 0.032, 0.5, 14]} />
+        <meshPhysicalMaterial color="#8b7360" {...ABS_FINISH} />
+      </mesh>
+    </>
+  );
+}
+
 function DeskSupports() {
   return (
     <>
@@ -83,12 +136,7 @@ function DeskSupports() {
         return (
           <group key={index} position={[2, index * height, -0.43]}>
             <ProceduralBrick width={3} depth={4} height={height} color={WOOD} />
-            <RoundedBox args={[2.23, height - 0.105, 0.1]} position={[0, height / 2, 1.61]} radius={0.03} castShadow receiveShadow>
-              <meshPhysicalMaterial color={WOOD_LIGHT} {...ABS_FINISH} />
-            </RoundedBox>
-            <RoundedBox args={[0.61, 0.073, 0.13]} position={[0, height / 2, 1.7]} radius={0.026} castShadow>
-              <meshPhysicalMaterial color="#655144" {...ABS_FINISH} />
-            </RoundedBox>
+            <DrawerFace height={height} />
           </group>
         );
       })}
@@ -109,6 +157,16 @@ function SwivelChair() {
           <RoundedBox args={[0.17, 0.11, 0.65]} position={[0, 0.23, 0.31]} radius={0.04} castShadow>
             <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
           </RoundedBox>
+          {[0.25, 0.5].map((z) => (
+            <mesh key={z} geometry={studGeometry} position={[0, 0.285, z]} scale={0.42} castShadow>
+              <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
+            </mesh>
+          ))}
+          {[-0.105, 0.105].map((x) => (
+            <RoundedBox key={x} args={[0.035, 0.16, 0.1]} position={[x, 0.21, 0.62]} radius={0.012} castShadow>
+              <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
+            </RoundedBox>
+          ))}
           <mesh position={[0, 0.13, 0.62]} rotation-z={Math.PI / 2} castShadow>
             <cylinderGeometry args={[0.13, 0.13, 0.17, 16]} />
             <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
@@ -119,20 +177,52 @@ function SwivelChair() {
         <cylinderGeometry args={[0.15, 0.19, 0.94, 20]} />
         <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
       </mesh>
-      <mesh position-y={1.12} rotation-x={Math.PI / 2} castShadow>
-        <torusGeometry args={[0.355, 0.039, 10, 28]} />
-        <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
+      <mesh position-y={1.055} castShadow>
+        <cylinderGeometry args={[0.35, 0.35, 0.07, 28]} />
+        <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
       </mesh>
       <group ref={swivel}>
-        <RoundedBox args={[1.1, 0.2, 1.02]} position-y={SEAT_Y - 0.1} radius={0.081} castShadow receiveShadow>
+        {/* Top half of the 2x2 round turntable */}
+        <mesh position-y={1.1} castShadow>
+          <cylinderGeometry args={[0.3, 0.3, 0.05, 24]} />
+          <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
+        </mesh>
+        {/* Seat: tile over plate with a visible seam */}
+        <RoundedBox args={[1.1, 0.1, 1.02]} position-y={SEAT_Y - 0.05} radius={0.04} castShadow receiveShadow>
           <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
         </RoundedBox>
+        <RoundedBox args={[1.07, 0.09, 0.99]} position-y={SEAT_Y - 0.155} radius={0.035} castShadow receiveShadow>
+          <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
+        </RoundedBox>
+        {[-1, 1].map((side) => (
+          <group key={side} position={[side * 0.585, SEAT_Y - 0.15, 0.05]}>
+            <RoundedBox args={[0.07, 0.12, 0.26]} radius={0.02} castShadow>
+              <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
+            </RoundedBox>
+            <mesh position-x={side * 0.045} rotation-z={Math.PI / 2}>
+              <torusGeometry args={[0.045, 0.016, 8, 16]} />
+              <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
+            </mesh>
+          </group>
+        ))}
         <RoundedBox args={[0.21, 0.67, 0.17]} position={[0, 1.49, -0.47]} radius={0.045} castShadow>
           <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
         </RoundedBox>
-        <RoundedBox args={[1.05, 0.83, 0.21]} position={[0, 1.88, -0.49]} rotation-x={-0.13} radius={0.09} castShadow receiveShadow>
-          <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-        </RoundedBox>
+        {/* Hinge clip joining the support post to the backrest */}
+        <mesh position={[0, 1.6, -0.545]} rotation-z={Math.PI / 2} castShadow>
+          <cylinderGeometry args={[0.055, 0.055, 0.36, 14]} />
+          <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
+        </mesh>
+        <group position={[0, 1.88, -0.49]} rotation-x={-0.13}>
+          <RoundedBox args={[1.05, 0.83, 0.21]} radius={0.09} castShadow receiveShadow>
+            <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
+          </RoundedBox>
+          {[-0.34, 0, 0.34].map((x) => (
+            <mesh key={x} geometry={studGeometry} position={[x, 0.405, 0]} scale={0.36} castShadow>
+              <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
+            </mesh>
+          ))}
+        </group>
       </group>
     </group>
   );
@@ -158,6 +248,14 @@ function Monitor({ image, yaw }: { image: Texture; yaw: number }) {
         <RoundedBox args={[2.24, 1.34, 0.19]} radius={0.055} castShadow receiveShadow>
           <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
         </RoundedBox>
+        <RoundedBox args={[0.38, 0.28, 0.06]} position={[0, -0.1, -0.12]} radius={0.02} castShadow>
+          <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
+        </RoundedBox>
+        {[-0.55, 0.55].map((x) => (
+          <mesh key={x} geometry={studGeometry} position={[x, 0.38, -0.095]} rotation-x={-Math.PI / 2} scale={0.4}>
+            <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
+          </mesh>
+        ))}
         <mesh position={[0, 0.018, 0.098]}>
           <planeGeometry args={[2.1, 2.1 * 9 / 16]} />
           <meshBasicMaterial ref={display} map={image} toneMapped={false} />
@@ -277,7 +375,26 @@ export function HeroScene() {
             </AssemblyPart>
             <AssemblyPart clock={assembly} at={[0, DESK_Y, -0.43]} spread={[0, 0.6, -0.55]} delay={0.18} drop={1.16}>
               {[-1.6, 1.6].map((x) => (
-                <ProceduralBrick key={x} position-x={x} width={4} depth={4} height={PLATE_HEIGHT} color={WOOD_LIGHT} flatTop />
+                <group key={x} position-x={x}>
+                  <ProceduralBrick width={4} depth={4} height={PLATE_HEIGHT} color={WOOD_LIGHT} flatTop />
+                  {/* 2x4 tile division groove */}
+                  <mesh position={[0, PLATE_HEIGHT - SEAM_GAP + 0.001, 0]}>
+                    <boxGeometry args={[3.14, 0.002, 0.014]} />
+                    <meshStandardMaterial color={WOOD_GROOVE} roughness={0.7} />
+                  </mesh>
+                </group>
+              ))}
+              {/* Exposed stud row along the back edge */}
+              {Array.from({ length: 7 }, (_, index) => (
+                <mesh
+                  key={index}
+                  geometry={studGeometry}
+                  position={[-2.8 + index * 0.8, PLATE_HEIGHT - SEAM_GAP, -1.2]}
+                  castShadow
+                  receiveShadow
+                >
+                  <meshPhysicalMaterial color={WOOD_LIGHT} {...ABS_FINISH} />
+                </mesh>
               ))}
             </AssemblyPart>
             <AssemblyPart clock={assembly} at={[CHAIR_X, 0, CHAIR_Z]} spread={[-0.65, 0, 0.92]} delay={0.12} drop={0.82}>
@@ -299,9 +416,13 @@ export function HeroScene() {
         <group rotation-y={-0.46} scale={1}><Keyboard /></group>
       </AssemblyPart>
       <AssemblyPart clock={assembly} at={[0.07, SURFACE_Y, 0.57]} spread={[0.6, 0.54, 0.74]} delay={0.52} drop={0.95}>
-        <RoundedBox args={[0.33, 0.13, 0.48]} position-y={0.065} radius={0.058} castShadow>
+        <mesh geometry={MOUSE_GEOMETRY} castShadow receiveShadow>
           <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-        </RoundedBox>
+        </mesh>
+        <mesh position={[0, 0.093, -0.12]} rotation-x={-0.318}>
+          <boxGeometry args={[0.3, 0.006, 0.01]} />
+          <meshStandardMaterial color="#0f131a" roughness={0.6} />
+        </mesh>
       </AssemblyPart>
       <AssemblyPart clock={assembly} at={[2.57, SURFACE_Y, 0.5]} spread={[0.91, 0.42, 0.52]} delay={0.57} drop={0.87}>
         <Mug />
