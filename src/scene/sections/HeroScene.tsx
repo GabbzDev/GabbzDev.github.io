@@ -8,12 +8,13 @@ import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { AssemblyContext, Build, Snap } from '../kit/Build';
 import { Nudge } from '../kit/Nudge';
 import { C } from '../kit/palette';
-import { moc, PLATE } from '../kit/pieces';
+import { moc, PLATE, U } from '../kit/pieces';
 import {
   spring, stepDelay, stepSpring, useAssemblyTime, useMotionFrame,
 } from '../motion/motion';
 import type { AssemblyClock } from '../motion/motion';
 import { HERO_DESK_MODEL_PATH } from '../models/registry';
+import { STUD_PITCH } from '../primitives/legoMetrics';
 import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { LegoModelSlot } from '../primitives/LegoModelSlot';
 import { ProceduralMinifig } from '../primitives/ProceduralMinifig';
@@ -134,20 +135,25 @@ const CHAIR_SEAT = moc((m) => {
   m.curve(-2.5, 27, -3.3, 5, 2, 0.8, C.gunmetal, 'front');
 });
 
-/** Loose bricks drifting in zero gravity around the desk. */
-const floater = (center: Vec3Tuple, color: string, w: number, d: number, h: number) => ({
-  center, w, d, h, pieces: moc((m) => { m.box(-w / 2, 0, -d / 2, w, h, d, color); }),
-});
+/**
+ * Loose bricks drifting in zero gravity around the desk. Sizes are real 1x1 / 2x1 / 1x2 bricks and
+ * plates in the original scene metric (STUD_PITCH / PLATE_HEIGHT / BRICK_HEIGHT), so every stud reads.
+ */
+const FLOATER_SCALE = STUD_PITCH / U;
+const floater = (center: Vec3Tuple, color: string, w: number, d: number, brick: boolean) => {
+  const h = brick ? 3 : 1;
+  return { center, w, d, h, pieces: moc((m) => { m.box(-w / 2, 0, -d / 2, w, h, d, color); }) };
+};
 const FLOATERS = [
-  floater([-3.7, 2.7, -0.7], '#f5c518', 4, 2, 3),
-  floater([-2.4, 3.6, -2.1], '#1e64c8', 2, 2, 3),
-  floater([0.2, 4.0, -2.9], '#d92b2b', 2, 1, 1),
-  floater([2.6, 3.4, -2.1], '#1f9d55', 4, 2, 3),
-  floater([3.6, 2.3, -0.7], '#f5c518', 2, 2, 1),
-  floater([3.2, 0.7, 1.8], '#1e64c8', 2, 1, 3),
-  floater([-3.3, 0.5, 2.0], '#d92b2b', 2, 2, 3),
-  floater([-4.2, 1.5, 0.4], '#1f9d55', 1, 1, 3),
-  floater([1.4, 0.9, 2.5], '#f5c518', 2, 1, 1),
+  floater([-4.4, 2.75, -0.75], '#f5c518', 2, 1, false),
+  floater([-2.4, 3.62, -2.1], '#1e64c8', 1, 1, true),
+  floater([0.15, 3.92, -2.45], '#d92b2b', 2, 1, false),
+  floater([2.58, 3.43, -2.12], '#1f9d55', 2, 1, true),
+  floater([4.2, 2.33, -0.78], '#f5c518', 1, 1, false),
+  floater([3.21, 0.62, 1.3], '#1e64c8', 2, 1, false),
+  floater([2.03, 0.37, 2.24], '#d92b2b', 1, 1, false),
+  floater([-3.28, 0.52, 2.04], '#1f9d55', 1, 2, false),
+  floater([-3.9, 1.34, 0.88], '#d92b2b', 1, 1, false),
 ];
 
 function FloatingBrick({ piece, index }: { piece: (typeof FLOATERS)[number]; index: number }) {
@@ -173,8 +179,10 @@ function FloatingBrick({ piece, index }: { piece: (typeof FLOATERS)[number]; ind
 
   return (
     <group ref={group} position={piece.center}>
-      <group position-y={-(piece.h * PLATE) / 2}>
-        <Build pieces={piece.pieces} spreadGap={0} />
+      <group scale={FLOATER_SCALE}>
+        <group position-y={-(piece.h * PLATE) / 2}>
+          <Build pieces={piece.pieces} spreadGap={0} />
+        </group>
       </group>
     </group>
   );
@@ -301,7 +309,7 @@ export function HeroScene() {
       <Prop clock={clock} at={[1.18, SURFACE_Y, -1.05]} spread={[1.22, 0.93, -0.75]} step={9}>
         <Monitor image={viewport} yaw={-0.19} />
       </Prop>
-      <Prop clock={clock} at={[-1.35, SURFACE_Y, 0.35]} spread={[-0.27, 0.75, 0.84]} step={11}>
+      <Prop clock={clock} at={[-1.35, SURFACE_Y, 0.35]} spread={[0.15, 0.8, 0.5]} step={11}>
         <Nudge rotation-y={-0.46} strength={0.5}><Build pieces={KEYBOARD} /></Nudge>
       </Prop>
       <Prop clock={clock} at={[0.07, SURFACE_Y, 0.57]} spread={[0.6, 0.54, 0.74]} step={12}>
@@ -310,7 +318,7 @@ export function HeroScene() {
       <Prop clock={clock} at={[2.57, SURFACE_Y, 0.5]} spread={[0.91, 0.42, 0.52]} step={13}>
         <Nudge><Build pieces={MUG} /></Nudge>
       </Prop>
-      <Prop clock={clock} at={[CHAIR_X, SEAT_Y, CHAIR_Z]} spread={[-1.12, 0.58, 1.39]} step={14}>
+      <Prop clock={clock} at={[CHAIR_X, SEAT_Y, CHAIR_Z]} spread={[-0.54, 1.45, 0.7]} step={14}>
         <Snap step={0} drop={1.1}>
           <group rotation-y={CHAIR_ANGLE}>
             <ProceduralMinifig pose="sitting" position={[0, -0.45, -0.06]} />

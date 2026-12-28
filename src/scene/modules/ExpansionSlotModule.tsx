@@ -15,7 +15,8 @@ const GHOST_HEIGHT = 16 * PLATE;
 /** Building site: an open foundation waiting for the next module, with staged parts. */
 const SITE = moc((m) => {
   // Foundation frame around an exposed stud field.
-  m.step(0).box(-4, 0, -4, 8, 1, 8, C.darkTan);
+  // Ground band: foundation, frame, hazard stripes and the pallet of waiting parts.
+  m.hold(1).step(0).box(-4, 0, -4, 8, 1, 8, C.darkTan);
   m.step(1).tile(-4, 1, -4, 8, 1, C.black).tile(-4, 1, 3, 8, 1, C.black);
   m.tile(-4, 1, -3, 1, 6, C.black).tile(3, 1, -3, 1, 6, C.black);
   // Hazard stripes on the frame.
@@ -23,16 +24,16 @@ const SITE = moc((m) => {
   for (let index = 0; index < 4; index++) {
     m.tile(-4 + index * 2, 2, -4, 1, 1, C.yellow).tile(-3 + index * 2, 2, 3, 1, 1, C.yellow);
   }
-  // Corner stakes with lamps.
-  m.step(3);
+  // Corner stakes with lamps: one band up, clear of the frame.
+  m.hold(4).step(3);
   for (const x of [-4.4, 3.8]) {
     for (const z of [-4.4, 3.8]) {
       m.box(x, 0, z, 0.6, 7, 0.6, C.yellow, { studs: false }).box(x - 0.05, 7, z - 0.05, 0.7, 0.6, 0.7, C.black, { studs: false });
       m.dome(x + 0.05, 7.6, z + 0.05, 0.5, 1, C.transYellow, { finish: 'trans' });
     }
   }
-  // Palette of waiting parts in front.
-  m.step(4).box(-4, 0, 4.6, 3, 1, 2, C.brown, { studs: false });
+  // Palette of waiting parts in front: stays at ground level.
+  m.hold(1).step(4).box(-4, 0, 4.6, 3, 1, 2, C.brown, { studs: false });
   m.step(5).box(-4, 1, 4.6, 2, 3, 1, C.blue).box(-2, 1, 4.6, 1, 3, 2, C.lightGray);
   m.step(6).box(-4, 4, 4.6, 2, 1, 1, C.red).slope(-4, 1, 5.7, 2, 3, 1, C.green, 'front');
   m.step(7).round(1, 0, 5, 1, 3, C.orange).tile(2.2, 0, 5.4, 2, 1, C.yellow).box(2.6, 0, 4.4, 1, 1, 1, C.azure);
@@ -89,11 +90,11 @@ function GhostSlot() {
 export function ExpansionSlotModule({ project }: ModuleProps) {
   return (
     <group position-y={getModuleLayout(project.id).bottomY}>
-      <Build pieces={SITE} spreadGap={0.06} />
-      <Snap step={9} drop={1.1} lift={explodeLift(SITE, 0.06, 9)}>
+      <Build pieces={SITE} />
+      <Snap step={9} drop={1.1} lift={explodeLift(SITE, 8.6)}>
         <GhostSlot />
       </Snap>
-      <Lift by={explodeLift(SITE, 0.06, 2)}>
+      <Lift by={explodeLift(SITE, 4)}>
         <ExpansionCrane position={[-0.55, 0, -1.25]} />
       </Lift>
     </group>

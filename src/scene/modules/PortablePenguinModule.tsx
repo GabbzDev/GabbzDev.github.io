@@ -8,8 +8,10 @@ import { spring, stepSpring, useMotionFrame } from '../motion/motion';
 import { useModuleMotion } from './ModuleShell';
 import type { ModuleProps } from './moduleLayout';
 
-const SHELL_GAP = 0.07;
 const RACK_UNITS = [4, 7, 10];
+const RACK_ANCHOR = 8;
+const VAULT_ANCHOR = 9.5;
+const USB_ANCHOR = 2.7;
 const LED_COLORS = [C.transGreen, C.transBlue, C.transYellow];
 
 /** A portable Linux drive: recessed shell, proud corner columns, rack, vault and USB plug. */
@@ -59,21 +61,24 @@ function buildShell(accent: string) {
     m.tile(-1, 14, 2, 4, 2, C.darkBlue).grille(-6, 14, 4, 2, 1, C.darkGray).grille(-4, 14, 4, 2, 1, C.darkGray);
     m.box(3, 14, 2, 3, 1, 3, C.lightGray);
     m.round(-5.5, 15, 2.5, 1, 1, C.transBlue, { finish: 'trans' });
+    // Blue 1x1 plate: the pin the penguin stands on.
+    m.box(3.5, 15, 3.5, 1, 1, 1, C.blue);
   });
 }
 
 /** Front face details (rack, vault housing, USB collar). They sit 1 stud proud of the panel. */
 const FRONT_DETAILS = moc((m) => {
-  m.step(6).box(-5, 3.6, 5, 4.4, 0.6, 1, C.black, { studs: false }).box(-5, 12.2, 5, 4.4, 0.6, 1, C.black, { studs: false });
+  // Rack frame: one rigid sub-assembly riding with the shell course it is mounted on.
+  m.hold(RACK_ANCHOR).step(6).box(-5, 3.6, 5, 4.4, 0.6, 1, C.black, { studs: false }).box(-5, 12.2, 5, 4.4, 0.6, 1, C.black, { studs: false });
   m.box(-5, 4.2, 5, 0.3, 8, 0.8, C.gunmetal, { studs: false }).box(-0.9, 4.2, 5, 0.3, 8, 0.8, C.gunmetal, { studs: false });
   RACK_UNITS.forEach((y, unit) => {
-    const rack = m.step(7 + unit);
+    const rack = m.hold(RACK_ANCHOR).step(7 + unit);
     rack.box(-4.7, y - 0.2, 5, 3.8, 2.2, 0.55, C.darkGray, { studs: false });
     for (let slot = 0; slot < 4; slot++) rack.box(-4.45 + slot * 0.42, y + 0.2, 5.5, 0.2, 1.4, 0.2, C.black, { studs: false });
     rack.box(-2.6, y + 0.6, 5.5, 0.8, 0.6, 0.25, C.pearl, { studs: false, finish: 'metal' });
   });
-  // Vault: stacked round tiles facing forward, bolted rim and hinge.
-  m.step(7).box(-0.2, 5, 5, 4.6, 9, 0.35, C.gunmetal, { studs: false });
+  // Vault: stacked round tiles facing forward, bolted rim and hinge (one rigid door).
+  m.hold(VAULT_ANCHOR).step(7).box(-0.2, 5, 5, 4.6, 9, 0.35, C.gunmetal, { studs: false });
   m.step(8).disc(2.1, 9.5, 5.5, 4.2, 0.3, C.pearl, { finish: 'metal' }).ring(2.1, 9.5, 5.7, 3.7, C.black);
   m.step(9).disc(2.1, 9.5, 5.75, 3.2, 0.25, C.darkBlue, { finish: 'metal' });
   for (let index = 0; index < 8; index++) {
@@ -83,7 +88,7 @@ const FRONT_DETAILS = moc((m) => {
   m.box(-0.35, 7.5, 5.1, 0.55, 1.4, 0.7, C.pearl, { studs: false, finish: 'metal' });
   m.box(-0.35, 10.2, 5.1, 0.55, 1.4, 0.7, C.pearl, { studs: false, finish: 'metal' });
   // USB collar.
-  m.step(10).box(0.6, 1.2, 5, 3, 3, 0.9, C.black, { studs: false });
+  m.hold(USB_ANCHOR).step(10).box(0.6, 1.2, 5, 3, 3, 0.9, C.black, { studs: false });
   m.tile(3, 4.2, 5, 0.6, 0.9, C.yellow);
 });
 
@@ -108,38 +113,29 @@ const PLUG = moc((m) => {
   for (const x of [-0.62, -0.26, 0.1, 0.46]) m.box(x, 0.05, 0.7, 0.18, 0.12, 1.35, C.gold, { studs: false, finish: 'metal' });
 });
 
-/** Classic LEGO Tux: round black torso, white belly plate, orange micro-feet. */
+/** Classic blocky LEGO penguin: black 1x1 head, tall black body with a white belly tile, orange feet. */
 const PENGUIN_BODY = moc((m) => {
-  // Orange feet (1x2 slopes) under the torso.
-  for (const x of [-0.95, 0.15]) m.slope(x, 0, -0.2, 0.8, 1, 1.5, C.orange, 'front');
-  // Torso: two stacked round bricks, the upper one a little narrower.
-  m.round(-1, 1, -1, 2, 3, C.black, { studs: false });
-  m.round(-0.95, 4, -0.95, 1.9, 2.4, C.black, { studs: false });
-  // Belly: white tile plates clipped on the chest.
-  m.tile(-0.62, 1.2, 0.72, 1.24, 0.34, C.white, {}, 3.2);
-  m.tile(-0.5, 4.4, 0.7, 1, 0.3, C.white, {}, 1.9);
-  // Short black tail wedge at the back.
-  m.slope(-0.45, 1, -1.35, 0.9, 1.4, 0.5, C.black, 'back');
+  // Two flat orange feet resting on the blue pin.
+  for (const x of [-0.95, 0.05]) m.box(x, 0, -0.35, 0.9, 1, 1.4, C.orange, { studs: false });
+  // Tall rectangular torso (two bricks high) with a smooth white belly tile on the front.
+  m.box(-0.5, 1, -0.5, 1, 6, 1, C.black, { studs: false });
+  m.tile(-0.36, 2, 0.5, 0.72, 0.1, C.white, {}, 4);
 });
 
 const PENGUIN_HEAD = moc((m) => {
-  m.round(-0.8, 0, -0.8, 1.6, 1.4, C.black, { studs: false });
-  m.round(-0.85, 1.4, -0.85, 1.7, 1.4, C.black, { studs: false });
-  m.dome(-0.85, 2.8, -0.85, 1.7, 1.4, C.black);
-  // White face patch below the eyes.
-  m.tile(-0.55, 0.15, 0.62, 1.1, 0.3, C.white, {}, 1.2);
-  for (const x of [-0.32, 0.32]) {
-    m.disc(x, 2.1, 0.84, 0.46, 0.14, C.white).disc(x + (x > 0 ? -0.03 : 0.03), 2.05, 0.92, 0.22, 0.08, C.black);
+  // 1x1 black brick with a single stud on top.
+  m.box(-0.5, 0, -0.5, 1, 3, 1, C.black);
+  // Square white eyes with black pupils.
+  for (const x of [-0.4, 0.14]) {
+    m.box(x, 1.5, 0.5, 0.26, 0.75, 0.06, C.white, { studs: false });
+    m.box(x + 0.07, 1.65, 0.56, 0.12, 0.4, 0.05, C.black, { studs: false });
   }
-  // Orange beak: upper wedge plus a smaller lower wedge.
-  m.slope(-0.5, 0.8, 0.7, 1, 1.1, 0.75, C.orange, 'front');
-  m.slope(-0.38, 0.3, 0.7, 0.76, 0.5, 0.55, C.orange, 'front');
+  // Rectangular orange beak just below the eyes.
+  m.box(-0.22, 0.65, 0.5, 0.44, 0.65, 0.34, C.orange, { studs: false });
 });
 
 const FLIPPER = moc((m) => {
-  m.box(-0.18, -3.2, -0.55, 0.36, 2.6, 1.1, C.black, { studs: false });
-  m.slope(-0.18, -4.2, -0.55, 0.36, 1, 1.1, C.black, 'front');
-  m.slope(-0.18, -0.6, -0.55, 0.36, 0.6, 1.1, C.black, 'back');
+  m.box(-0.12, -4, -0.4, 0.24, 4, 0.8, C.black, { studs: false });
 });
 
 function RackLed({ color, index }: { color: string; index: number }) {
@@ -228,15 +224,15 @@ function Penguin() {
   });
 
   return (
-    <group position={[0.8, 15 * PLATE + 0.01, 0.8]} rotation-y={-0.35} scale={1.08}>
+    <group position={[0.8, 16 * PLATE + 0.01, 0.8]} rotation-y={-0.35} scale={1.25}>
       <group ref={hop}>
         <Build pieces={PENGUIN_BODY} />
         {[-1, 1].map((side, index) => (
-          <group key={side} ref={(node) => { flippers.current[index] = node; }} position={[side * 0.19, 5.4 * PLATE, 0]}>
+          <group key={side} ref={(node) => { flippers.current[index] = node; }} position={[side * 0.64 * U, 6.6 * PLATE, 0]}>
             <Build pieces={FLIPPER} />
           </group>
         ))}
-        <group ref={head} position-y={6.4 * PLATE}>
+        <group ref={head} position-y={7 * PLATE}>
           <Build pieces={PENGUIN_HEAD} />
         </group>
       </group>
@@ -249,13 +245,20 @@ export function PortablePenguinModule({ project }: ModuleProps) {
 
   return (
     <group>
-      <Build pieces={shell} spreadGap={SHELL_GAP} />
-      <Snap step={10} lift={explodeLift(shell, SHELL_GAP, 10)}>
-        {LED_COLORS.map((color, index) => <RackLed key={color} color={color} index={index} />)}
+      <Build pieces={shell} />
+      {LED_COLORS.map((color, index) => (
+        <Snap key={color} step={10} lift={explodeLift(shell, RACK_ANCHOR)}>
+          <RackLed color={color} index={index} />
+        </Snap>
+      ))}
+      <Snap step={10} lift={explodeLift(shell, VAULT_ANCHOR)}>
         <Vault />
+      </Snap>
+      <Snap step={10} lift={explodeLift(shell, USB_ANCHOR)}>
         <UsbPlug />
       </Snap>
-      <Snap step={12} drop={1.2} lift={explodeLift(shell, SHELL_GAP, 12)}>
+      {/* Penguin: standing on the blue pin, one band above the deck. */}
+      <Snap step={12} drop={1.2} lift={explodeLift(shell, 16)}>
         <Penguin />
       </Snap>
     </group>

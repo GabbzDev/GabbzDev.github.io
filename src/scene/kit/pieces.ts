@@ -32,6 +32,8 @@ export interface Piece {
   /** Side-facing studs (SNOT). */
   snot?: Side;
   radius?: number;
+  /** Plate height this piece explodes with (keeps a sub-assembly such as a vault or rack unit rigid). */
+  anchorY?: number;
 }
 
 type Options = Partial<Pick<Piece, 'finish' | 'studs' | 'side' | 'snot' | 'radius'>>;
@@ -41,15 +43,22 @@ type Triple = [number, number, number];
 export class Moc {
   readonly pieces: Piece[] = [];
   private layer = 0;
+  private anchor: number | undefined;
 
   step(layer: number) {
     this.layer = layer;
     return this;
   }
 
+  /** Everything added afterwards explodes as one rigid group at this plate height (null to release). */
+  hold(y: number | null) {
+    this.anchor = y ?? undefined;
+    return this;
+  }
+
   private add(shape: Shape3, at: Triple, size: Triple, color: string, studs: boolean, options: Options = {}) {
     this.pieces.push({
-      shape, at, size, color, step: this.layer, studs, finish: 'abs', side: 'front', ...options,
+      shape, at, size, color, step: this.layer, studs, finish: 'abs', side: 'front', anchorY: this.anchor, ...options,
     });
     return this;
   }
@@ -104,10 +113,13 @@ export class Moc {
   }
 }
 
-export function moc(build: (model: Moc) => void) {
+/** Optional explode tuning: number of vertical bands and a multiplier for their rise. */
+export type MocPieces = Piece[] & { bands?: number; liftScale?: number };
+
+export function moc(build: (model: Moc) => void, options?: { bands?: number; liftScale?: number }): MocPieces {
   const model = new Moc();
   build(model);
-  return model.pieces;
+  return Object.assign(model.pieces, options);
 }
 
 const cache = new Map<string, BufferGeometry>();
@@ -358,4 +370,13 @@ export function mergePieces(parts: BufferGeometry[]) {
   projectUvs(merged);
   merged.computeBoundingSphere();
   return merged;
+}
+
+/** Vertical extent (plates) of a piece, used to slice a model into exploded bands. */
+export function pieceSpan(piece: Piece): [number, number] {
+  const [, y] = piece.at;
+  const [, h] = piece.size;
+  if (piece.shape === 'bar') return [Math.min(y, h), Math.max(y, h)];
+  if (piece.shape === 'ring' || piece.shape === 'disc') return [y - piece.size[0] * 1.25, y + piece.size[0] * 1.25];
+  return [y, y + h];
 }

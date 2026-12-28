@@ -1,13 +1,13 @@
 import type { ThreeElements } from '@react-three/fiber';
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { MeshPhysicalMaterial } from 'three';
+import { MathUtils, MeshPhysicalMaterial } from 'three';
 import type { BufferGeometry, Group } from 'three';
 import { keepShadowsFresh, snapPose, stepDelay, useMotionFrame } from '../motion/motion';
 import type { AssemblyClock } from '../motion/motion';
 import { ABS_FINISH, CLEAN_ABS_FINISH } from '../primitives/legoMetrics';
-import { mergePieces, pieceGeometries } from './pieces';
-import type { Finish, Piece } from './pieces';
+import { mergePieces, PLATE, pieceGeometries, pieceSpan } from './pieces';
+import type { Finish, MocPieces, Piece } from './pieces';
 
 export function createMaterial(color: string, finish: Finish) {
   const material = new MeshPhysicalMaterial();
@@ -101,16 +101,20 @@ interface Batch {
 function compile(pieces: Piece[]) {
   const materials = new Map<string, MeshPhysicalMaterial>();
   const layers = new Map<number, Map<string, { parts: BufferGeometry[]; piece: Piece }>>();
+  const profile = explodeProfile(pieces);
   for (const piece of pieces) {
-    let layer = layers.get(piece.step);
-    if (!layer) layers.set(piece.step, layer = new Map());
+    // One layer per (assembly step, exploded band): the step keeps the build order, the band the explode order.
+    const layerKey = piece.step * 16 + profile.bandOf(piece);
+    let layer = layers.get(layerKey);
+    if (!layer) layers.set(layerKey, layer = new Map());
     const key = `${piece.finish}|${piece.color}`;
     let batch = layer.get(key);
     if (!batch) layer.set(key, batch = { parts: [], piece });
     batch.parts.push(...pieceGeometries(piece, pieces));
   }
-  const steps = [...layers.entries()].sort(([a], [b]) => a - b).map(([step, layer]) => ({
-    step,
+  const steps = [...layers.entries()].sort(([a], [b]) => a - b).map(([layerKey, layer]) => ({
+    step: Math.floor(layerKey / 16),
+    band: layerKey % 16,
     batches: [...layer.entries()].map(([key, { parts, piece }]): Batch => {
       let material = materials.get(key);
       if (!material) materials.set(key, material = createMaterial(piece.color, piece.finish));
@@ -128,6 +132,7 @@ function compile(pieces: Piece[]) {
 type BuildProps = ThreeElements['group'] & {
   /** Module-level constant (the model is compiled once per array). */
   pieces: Piece[];
+  /** Pass 0 to disable the exploded view for this model. */
   spreadGap?: number;
   drop?: number;
 };
@@ -139,18 +144,50 @@ function Layer({ step, lift, drop, seed, children }: {
   return <group ref={group}>{children}</group>;
 }
 
-/** Exploded layers rise further the higher they sit, so the top of a build clears everything below. */
-const LIFT_BOOST = 2.4;
+/**
+ * Technical exploded view: the model is sliced into 3-5 horizontal bands (base, structure, panel,
+ * equipment...). Every band rises by a strictly larger offset (world units) than the one below.
+ */
+const BAND_LIFTS = [0, 0.5, 1.1, 1.8, 2.55, 3.4];
 
-function layerLift(index: number, count: number, spreadGap: number) {
-  return index * spreadGap * LIFT_BOOST * (1 + (0.6 * index) / count);
+interface ExplodeProfile {
+  scale: number;
+  bandOf: (piece: Piece) => number;
+  bandAt: (plateY: number) => number;
 }
 
-/** Exploded rise of the layer holding `step`, so parts snapped onto a Build travel with it. */
-export function explodeLift(pieces: Piece[], spreadGap: number, step: number) {
-  const steps = [...new Set(pieces.map((piece) => piece.step))].sort((a, b) => a - b);
-  const index = Math.max(0, steps.filter((value) => value <= step).length - 1);
-  return layerLift(index, steps.length, spreadGap);
+const profiles = new WeakMap<Piece[], ExplodeProfile>();
+
+function explodeProfile(pieces: Piece[]): ExplodeProfile {
+  const cached = profiles.get(pieces);
+  if (cached) return cached;
+  let bottom = Infinity;
+  let top = -Infinity;
+  for (const piece of pieces) {
+    const [low, high] = pieceSpan(piece);
+    bottom = Math.min(bottom, low);
+    top = Math.max(top, high);
+  }
+  const height = Math.max(top - bottom, 1);
+  const count = (pieces as MocPieces).bands ?? MathUtils.clamp(Math.round((height * PLATE) / 0.32), 3, 5);
+  const size = height / count;
+  const bandAt = (plateY: number) => Math.max(0, Math.min(BAND_LIFTS.length - 1, Math.floor((plateY - bottom) / size)));
+  const profile: ExplodeProfile = {
+    bandAt,
+    scale: (pieces as MocPieces).liftScale ?? 1,
+    bandOf: (piece) => {
+      const [low, high] = pieceSpan(piece);
+      return Math.min(count - 1, bandAt(piece.anchorY ?? (low + high) / 2));
+    },
+  };
+  profiles.set(pieces, profile);
+  return profile;
+}
+
+/** Exploded rise (world units) of whatever sits at plate height `plateY` of `pieces` (above the top = the next band up). */
+export function explodeLift(pieces: Piece[], plateY: number) {
+  const profile = explodeProfile(pieces);
+  return BAND_LIFTS[profile.bandAt(plateY)] * profile.scale;
 }
 
 /** Rides along with a Build layer in exploded view (for objects that stand on a lifted layer). */
@@ -163,8 +200,9 @@ export function Lift({ by, children }: { by: number; children: ReactNode }) {
   return <group ref={group}>{children}</group>;
 }
 
-export function Build({ pieces, spreadGap = 0.11, drop = 0.9, ...groupProps }: BuildProps) {
+export function Build({ pieces, spreadGap = 1, drop = 0.9, ...groupProps }: BuildProps) {
   const model = useMemo(() => compile(pieces), [pieces]);
+  const scale = explodeProfile(pieces).scale;
 
   useEffect(() => () => {
     model.steps.forEach(({ batches }) => batches.forEach(({ geometry }) => geometry.dispose()));
@@ -173,11 +211,11 @@ export function Build({ pieces, spreadGap = 0.11, drop = 0.9, ...groupProps }: B
 
   return (
     <group {...groupProps}>
-      {model.steps.map(({ step, batches }, index) => (
+      {model.steps.map(({ step, band, batches }, index) => (
         <Layer
-          key={step}
+          key={`${step}|${band}`}
           step={step}
-          lift={layerLift(index, model.steps.length, spreadGap)}
+          lift={spreadGap > 0 ? BAND_LIFTS[band] * scale : 0}
           drop={drop}
           seed={index}
         >

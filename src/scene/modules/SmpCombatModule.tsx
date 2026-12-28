@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { Group, Mesh } from 'three';
-import { Build, createMaterial, explodeLift, Snap } from '../kit/Build';
+import { Build, createMaterial, explodeLift, Lift, Snap } from '../kit/Build';
 import { C } from '../kit/palette';
 import { moc, PLATE, U } from '../kit/pieces';
 import { spring, stepSpring, useMotionFrame } from '../motion/motion';
@@ -8,20 +8,25 @@ import { useModuleMotion } from './ModuleShell';
 import type { ModuleProps } from './moduleLayout';
 import { METAL_FINISH } from './moduleParts';
 
+/** Plate height of the front fan bay / ports (middle band of the server). */
+const FRONT_ANCHOR = 5;
+/** Plate height of the top deck the arena stands on. */
+const DECK_ANCHOR = 10.5;
 const BASE_BOTTOM = -0.6;
 const BASE_TOP = BASE_BOTTOM + 12 * PLATE;
 const LAYER_TRAVEL = 0.62;
 
 /** Server chassis (8x12 studs): the authoritative logic half of the module. */
 const SERVER = moc((m) => {
-  m.step(0).box(-4, 0, -6, 8, 1, 12, C.black, { studs: false });
+  m.hold(0.5).step(0).box(-4, 0, -6, 8, 1, 12, C.black, { studs: false });
   for (const [index, y] of [1, 4, 7].entries()) {
-    const course = m.step(1 + index);
+    // One course per band: base, middle, top.
+    const course = m.hold(y + 1.5).step(1 + index);
     for (const x of [-4, 3]) for (const z of [-6, 5]) course.box(x, y, z, 1, 3, 1, C.gunmetal, { studs: false });
     course.box(-3.6, y, -5.6, 7.2, 3, 11.2, index === 1 ? C.darkGray : '#262d3a', { studs: false });
   }
-  // Ribbed flanks.
-  m.step(4);
+  // Ribbed flanks and the front fan bay / port row ride with the middle course.
+  m.hold(FRONT_ANCHOR).step(4);
   for (const x of [-4, 3.5]) {
     for (let slat = 0; slat < 7; slat++) m.box(x, 2, -4.3 + slat * 1.3, 0.5, 6.5, 0.6, C.black, { studs: false });
   }
@@ -35,7 +40,8 @@ const SERVER = moc((m) => {
     m.box(x, 2.7, 5.9, 0.5, 1.4, 0.2, C.black, { studs: false });
     m.bar([x + 0.25, 3.4, 6], [x + 0.25, 1.6, 6.9], color).bar([x + 0.25, 1.6, 6.9], [x - 1, 0.6, 6.4], color);
   }
-  m.step(7).tile(-4, 10, -6, 4, 1, C.green).tile(0, 10, -6, 4, 1, C.green);
+  // Top deck and guide sockets.
+  m.hold(10.5).step(7).tile(-4, 10, -6, 4, 1, C.green).tile(0, 10, -6, 4, 1, C.green);
   m.tile(-4, 10, 5, 3, 1, C.green).grille(-1, 10, 5, 2, 1, C.pearl, { finish: 'metal' }).tile(1, 10, 5, 3, 1, C.green);
   m.box(-4, 10, -5, 1, 1, 10, C.gunmetal, { studs: false }).box(3, 10, -5, 1, 1, 10, C.gunmetal, { studs: false });
   // Guide sockets the arena lifts out of.
@@ -43,9 +49,16 @@ const SERVER = moc((m) => {
   for (const x of [-3, 2]) for (const z of [-5, 3]) m.round(x, 11, z, 1, 1, C.pearl, { studs: false });
 });
 
+/** Exploded rise of the arena (one band above the server deck). */
+const ARENA_LIFT = explodeLift(SERVER, 12.5);
+const DECK_LIFT = explodeLift(SERVER, DECK_ANCHOR);
+const TOWER_ANCHOR = 7;
+const GATE_ANCHOR = 11;
+
 /** Terraced voxel arena: stone rim, grass tiers, dirt path, lava and water channels. */
 const ARENA = moc((m) => {
-  m.step(5).box(-4, 0, -6, 8, 1, 12, C.darkGreen, { studs: false });
+  // Ground: base plate, terraced terrain, chest and fence stay together.
+  m.hold(2).step(5).box(-4, 0, -6, 8, 1, 12, C.darkGreen, { studs: false });
   m.step(6);
   const heights = [
     [3, 3, 2, 1, 1, 0, 0, 1],
@@ -76,7 +89,8 @@ const ARENA = moc((m) => {
     if ((i + j * 3) % 7 === 0 && level === 1) m.tile(x, top, z, 1, 1, C.darkTan);
     else m.box(x, top, z, 1, 1, 1, color);
   }));
-  // Corner towers with crenellations and banners.
+  // Corner towers with crenellations and banners: one band above the ground.
+  m.hold(TOWER_ANCHOR);
   for (const [x, z] of [[-4, -6], [3, -6], [-4, 5], [3, 5]] as const) {
     const base = x === -4 && z === -6 ? 5 : x === 3 && z === 5 ? 5 : 3.5;
     m.step(7).box(x, base, z, 1, 3, 1, C.gray, { studs: false });
@@ -84,11 +98,13 @@ const ARENA = moc((m) => {
     m.step(9).box(x - 0.1, base + 6, z - 0.1, 1.2, 1, 1.2, C.lightGray);
     m.step(10).round(x, base + 7, z, 1, 1.5, C.transGreen, { finish: 'trans' });
   }
-  // Gatehouse beam across the back.
+  // Gatehouse beam and banner across the back: the top band.
+  m.hold(GATE_ANCHOR);
   m.step(9).box(-3, 10, -6, 6, 1.5, 0.8, C.darkGray, { studs: false });
   m.step(10).tile(-3, 11.5, -6, 2, 0.8, C.lightGray).box(-1, 11.5, -6, 2, 1, 0.8, C.green).tile(1, 11.5, -6, 2, 0.8, C.lightGray);
   m.box(-0.5, 7.6, -5.6, 1, 2.4, 0.25, C.green, { studs: false }).slope(-0.5, 6.4, -5.6, 1, 1.2, 0.25, C.darkGreen, 'left');
-  // Scattered props: chest and fence.
+  // Scattered props: chest and fence stay on the ground.
+  m.hold(2);
   m.step(11).box(1.2, 2, 1.8, 1.3, 1.6, 0.9, C.brown, { studs: false }).curve(1.2, 3.6, 1.8, 1.3, 1, 0.9, C.brown, 'front');
   m.box(1.7, 2.9, 2.65, 0.3, 0.9, 0.15, C.gold, { studs: false, finish: 'metal' });
   for (const z of [-2, -0.8, 0.4]) m.box(-3.6, 2, z, 0.35, 3, 0.35, C.brown, { studs: false });
@@ -247,7 +263,7 @@ function LayerPins() {
 
   useMotionFrame(() => {
     if (!group.current) return;
-    const travel = motion.layer * LAYER_TRAVEL;
+    const travel = motion.layer * LAYER_TRAVEL + motion.explode * (ARENA_LIFT - DECK_LIFT);
     group.current.visible = travel > 0.02;
     for (const pin of group.current.children) {
       pin.scale.y = Math.max(travel, 0.001);
@@ -272,22 +288,23 @@ export function SmpCombatModule(_: ModuleProps) {
   const arena = useRef<Group>(null);
 
   useMotionFrame(() => {
-    if (arena.current) arena.current.position.y = BASE_TOP + motion.layer * LAYER_TRAVEL;
+    // The arena clears the lifted server deck by a full band in the exploded view.
+    if (arena.current) arena.current.position.y = BASE_TOP + motion.layer * LAYER_TRAVEL + motion.explode * ARENA_LIFT;
   });
 
   return (
     <group>
-      <Build pieces={SERVER} position-y={BASE_BOTTOM} spreadGap={0.035} />
-      <Snap step={8} lift={explodeLift(SERVER, 0.035, 8)}>
+      <Build pieces={SERVER} position-y={BASE_BOTTOM} />
+      <Snap step={8} lift={explodeLift(SERVER, FRONT_ANCHOR)}>
         <group position-y={BASE_BOTTOM}>
           <ServerFan />
           <StatusLights />
         </group>
       </Snap>
-      <LayerPins />
+      <Lift by={DECK_LIFT}><LayerPins /></Lift>
       <group ref={arena} position-y={BASE_TOP}>
-        <Build pieces={ARENA} spreadGap={0.04} />
-        <Snap step={12} lift={explodeLift(ARENA, 0.04, 12)}>
+        <Build pieces={ARENA} />
+        <Snap step={12} lift={explodeLift(ARENA, 14)}>
           <Fighter index={0} position={[-0.05, 2 * PLATE, -0.42]} />
           <Fighter index={1} position={[0.05, 2 * PLATE, 0.3]} />
           {CRYSTALS.map((crystal) => <Crystal key={crystal.color} {...crystal} />)}

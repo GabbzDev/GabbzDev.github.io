@@ -15,12 +15,16 @@ const BELT_START = -0.72;
 const BELT_END = 0.8;
 const SILENCE_COUNT = 5;
 const SILENCE_PERIOD = 5;
-const STUDIO_GAP = 0.075;
+/** Explode anchors (plates): every sub-assembly rises as one rigid group, floor first. */
+const FLOOR_ANCHOR = 1;
+const CONVEYOR_ANCHOR = 5;
+const ARCH_ANCHOR = 9;
+const WORKSTATION_ANCHOR = 13.5;
 
 /** Studio wing: tiled floor, roller conveyor with scanner arch, reject bin, desk monitor. */
 function buildStudio(accent: string) {
   return moc((m) => {
-    m.step(0).box(-6, 0, -4, 12, 1, 8, accent, { studs: false });
+    m.hold(FLOOR_ANCHOR).step(0).box(-6, 0, -4, 12, 1, 8, accent, { studs: false });
     m.step(1).box(-6, 1, -4, 12, 2, 1, C.darkRed, { studs: false });
     m.tile(-6, 1, -3, 4, 7, C.darkGray, {}, 1);
     m.tile(-2, 1, -3, 4, 4, C.gray).tile(2, 1, -3, 4, 4, C.darkGray);
@@ -29,7 +33,7 @@ function buildStudio(accent: string) {
     m.box(-6, 3, -4, 2, 1, 1, C.gray).box(4, 3, -4, 2, 1, 1, C.gray);
 
     // Conveyor: legs, side rails, end rollers.
-    m.step(2);
+    m.hold(CONVEYOR_ANCHOR).step(2);
     for (const z of [-3, 3]) {
       m.box(-6, 2, z, 0.6, 3, 1, C.gunmetal, { studs: false }).box(-3.1, 2, z, 0.6, 3, 1, C.gunmetal, { studs: false });
     }
@@ -39,30 +43,30 @@ function buildStudio(accent: string) {
       m.tile(x, 5, -4, 0.5, 4, C.yellow, {}, 2).tile(x, 5, 0, 0.5, 4, C.yellow, {}, 2);
       for (const z of [-3.6, 3.9]) m.bar([x - 0.05, 5.4, z], [x + 0.55, 5.4, z], C.pearl, { finish: 'chrome', radius: 0.05 });
     }
-    // Scanner arch.
-    m.step(8);
-    for (const x of [-6.2, -2.7]) {
-      m.box(x, 1, -2.4, 0.5, 14, 0.9, accent, { studs: false });
-      m.box(x - 0.1, 1, -2.5, 0.7, 1, 1.1, C.black, { studs: false });
+    // Scanner arch: straddles the belt, clear of the rails and of the editing desk.
+    m.hold(ARCH_ANCHOR).step(8);
+    for (const x of [-6.7, -2.3]) {
+      m.box(x, 1, -2.1, 0.5, 14, 0.9, accent, { studs: false });
+      m.box(x - 0.1, 1, -2.2, 0.7, 1, 1.1, C.black, { studs: false });
     }
-    m.box(-6.2, 15, -2.4, 4, 2, 0.9, accent, { studs: false });
-    m.step(9).tile(-5.7, 17, -2.4, 3, 1, C.black).box(-5, 14, -2.2, 1.6, 1, 0.6, C.transRed, { finish: 'trans', studs: false });
+    m.box(-6.7, 15, -2.1, 4.9, 2, 0.9, accent, { studs: false });
+    m.step(9).tile(-6.2, 17, -2.1, 3.9, 1, C.black).box(-5.4, 14, -1.9, 1.6, 1, 0.6, C.transRed, { finish: 'trans', studs: false });
 
     // Reject bin for the trimmed silences.
-    m.step(5).box(-6, 1, 4.6, 3.2, 1, 2.2, C.gunmetal, { studs: false });
+    m.hold(CONVEYOR_ANCHOR).step(5).box(-6, 1, 4.6, 3.2, 1, 2.2, C.gunmetal, { studs: false });
     for (const x of [-6, -3.2]) m.box(x, 2, 4.6, 0.4, 3, 2.2, C.darkGray, { studs: false });
     m.box(-5.6, 2, 6.4, 2.4, 2, 0.4, C.darkGray, { studs: false });
     m.box(-5.2, 2, 5.1, 1, 1, 1, C.lightGray).slope(-4.1, 2, 5, 0.9, 1.5, 1, C.gray, 'left');
 
     // Editing desk with the framed timeline monitor.
-    m.step(6).box(-1.2, 2, -3.4, 4, 1, 2, C.black).box(0.1, 3, -3, 1.4, 4, 0.7, C.gunmetal, { studs: false });
+    m.hold(WORKSTATION_ANCHOR).step(6).box(-1.2, 2, -3.4, 4, 1, 2, C.black).box(0.1, 3, -3, 1.4, 4, 0.7, C.gunmetal, { studs: false });
     m.step(7).box(-3.1, 7, -3.1, 8, 1.4, 0.9, C.gunmetal, { studs: false });
     m.box(-3.1, 8.4, -3.1, 0.5, 10, 0.9, C.black, { studs: false }).box(4.4, 8.4, -3.1, 0.5, 10, 0.9, C.black, { studs: false });
     m.box(-2.6, 8.4, -3.1, 7, 10, 0.4, C.black, { studs: false });
     m.step(8).box(-3.1, 18.4, -3.1, 8, 1, 0.9, C.black);
     m.box(3.2, 7.4, -2.3, 0.7, 0.6, 0.2, C.transGreen, { finish: 'glow', studs: false });
     // Keyboard and coffee.
-    m.step(10).box(-0.6, 2, -0.8, 3, 0.7, 1.2, C.lightGray, { studs: false });
+    m.hold(7).step(10).box(-0.6, 2, -0.8, 3, 0.7, 1.2, C.lightGray, { studs: false });
     for (let col = 0; col < 8; col++) {
       for (let row = 0; row < 2; row++) m.box(-0.45 + col * 0.34, 2.7, -0.65 + row * 0.5, 0.26, 0.35, 0.38, C.black, { studs: false });
     }
@@ -71,8 +75,13 @@ function buildStudio(accent: string) {
   });
 }
 
+const TRIPOD_ANCHOR = 3;
+const PAN_ANCHOR = 6;
+const CAMERA_ANCHOR = 10.5;
+
 const CAMERA_BODY = moc((m) => {
-  // Tripod: three legs, spreader and pan head.
+  // Tripod: three legs, spreader (one rigid sub-assembly).
+  m.hold(TRIPOD_ANCHOR);
   for (let index = 0; index < 3; index++) {
     const angle = index * ((Math.PI * 2) / 3) + 0.5;
     const x = Math.cos(angle) * 2;
@@ -81,9 +90,11 @@ const CAMERA_BODY = moc((m) => {
     m.round(x - 0.3, 1, z - 0.3, 0.6, 0.6, C.black, { studs: false });
     m.bar([x * 0.5, 5.6, z * 0.5], [0, 5.6, 0], C.gunmetal);
   }
-  m.step(6).round(-0.6, 9.5, -0.6, 1.2, 1, C.black, { studs: false });
+  // Pan head and mounting plate.
+  m.hold(PAN_ANCHOR).step(6).round(-0.6, 9.5, -0.6, 1.2, 1, C.black, { studs: false });
   m.step(8).box(-1.1, 10.5, -1.6, 2.2, 1, 3.2, C.black, { studs: false });
-  m.step(9).box(-1.1, 11.5, -1.6, 2.2, 3, 3.2, C.gunmetal, { studs: false });
+  // Camera body with lens, handle and viewfinder.
+  m.hold(CAMERA_ANCHOR).step(9).box(-1.1, 11.5, -1.6, 2.2, 3, 3.2, C.gunmetal, { studs: false });
   m.tile(-1.2, 12.3, -1.4, 0.2, 2.4, C.red, {}, 1.4);
   m.grille(1.1, 12, -1.2, 0.25, 2, C.black).box(1.1, 12.8, -1.2, 0.3, 1.4, 1.8, C.darkGray, { studs: false });
   m.step(10).curve(-1.1, 14.5, -1.6, 2.2, 1.2, 1.6, C.gunmetal, 'back').tile(-1.1, 14.5, 0, 2.2, 1.6, C.black);
@@ -267,9 +278,11 @@ function Clapperboard() {
   return (
     <group position={[0.2, 2 * PLATE, 0.62]} rotation-y={0.25}>
       <Build pieces={CLAPPER} />
-      <group ref={stick} position={[-1.2 * U, 4.95 * PLATE, 0]}>
-        <Build pieces={CLAPSTICK} />
-      </group>
+      <Lift by={explodeLift(CLAPPER, 4.95)}>
+        <group ref={stick} position={[-1.2 * U, 4.95 * PLATE, 0]}>
+          <Build pieces={CLAPSTICK} />
+        </group>
+      </Lift>
     </group>
   );
 }
@@ -279,18 +292,18 @@ export function AutoCutModule({ project }: ModuleProps) {
 
   return (
     <group>
-      <Build pieces={studio} spreadGap={STUDIO_GAP} />
-      <Snap step={8} lift={explodeLift(studio, STUDIO_GAP, 7)}>
+      <Build pieces={studio} />
+      <Snap step={8} lift={explodeLift(studio, WORKSTATION_ANCHOR)}>
         <TimelineScreen />
       </Snap>
-      <Snap step={11} lift={explodeLift(studio, STUDIO_GAP, 4)}>
+      <Snap step={11} lift={explodeLift(studio, CONVEYOR_ANCHOR)}>
         <Conveyor />
       </Snap>
-      <Lift by={explodeLift(studio, STUDIO_GAP, 1)}>
+      <Lift by={explodeLift(studio, FLOOR_ANCHOR)}>
         <Snap step={11}>
           <Clapperboard />
         </Snap>
-        <FilmCamera lift={explodeLift(CAMERA_BODY, 0.11, 11)} />
+        <FilmCamera lift={explodeLift(CAMERA_BODY, CAMERA_ANCHOR)} />
       </Lift>
     </group>
   );

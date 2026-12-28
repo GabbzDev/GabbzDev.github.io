@@ -11,15 +11,18 @@ import { useModuleMotion } from './ModuleShell';
 /** Direction the jib faces (towards the free slot) when at rest. */
 const REST_YAW = -1.14;
 const MAST_TOP = 27;
+/** Explode anchors (plates) of the four lattice sections: two lowest share a band. */
+const SECTION_ANCHORS = [10, 10, 17, 24];
 
 /** Ballasted base and lattice mast, built section by section. */
 const MAST = moc((m) => {
-  m.step(1).box(-1, 0, -1.5, 4, 1, 3, C.gunmetal);
+  m.hold(2).step(1).box(-1, 0, -1.5, 4, 1, 3, C.gunmetal);
   m.step(2).box(1.2, 1, -1.5, 1.6, 2, 3, C.darkGray).tile(1.2, 3, -1.5, 1.6, 3, C.yellow);
   m.box(-0.8, 1, -0.8, 1.6, 1, 1.6, C.black, { studs: false });
   for (let section = 0; section < 4; section++) {
     const y = 2 + section * 6;
-    const lattice = m.step(3 + section);
+    // Lower two sections share a band, then one band per upper section.
+    const lattice = m.hold(SECTION_ANCHORS[section]).step(3 + section);
     for (const x of [-0.6, 0.6]) {
       for (const z of [-0.6, 0.6]) lattice.bar([x, y, z], [x, y + 6, z], C.yellow, { radius: 0.022 });
     }
@@ -28,16 +31,24 @@ const MAST = moc((m) => {
     for (const x of [-0.6, 0.6]) lattice.bar([x, y, -0.6 * flip], [x, y + 6, 0.6 * flip], C.yellow, { radius: 0.012 });
     lattice.box(-0.75, y + 5.6, -0.75, 1.5, 0.6, 1.5, C.gunmetal, { studs: false });
   }
-  // Access ladder.
-  m.step(7);
-  for (const x of [-0.3, 0.3]) m.bar([x, 2, 0.95], [x, 26, 0.95], C.pearl, { finish: 'metal', radius: 0.01 });
-  for (let rung = 0; rung < 11; rung++) m.bar([-0.3, 3 + rung * 2, 0.95], [0.3, 3 + rung * 2, 0.95], C.pearl, { finish: 'metal', radius: 0.008 });
-  m.step(7).round(-1, MAST_TOP - 1, -1, 2, 1, C.black, { studs: false });
-});
+  // Access ladder: each stretch travels with the lattice section it is bolted to.
+  const sectionAt = (y: number) => Math.min(3, Math.floor((y - 2) / 6));
+  for (const x of [-0.3, 0.3]) {
+    for (let section = 0; section < 4; section++) {
+      m.hold(SECTION_ANCHORS[section]).step(7).bar([x, 2 + section * 6, 0.95], [x, 2 + (section + 1) * 6, 0.95], C.pearl, { finish: 'metal', radius: 0.01 });
+    }
+  }
+  for (let rung = 0; rung < 11; rung++) {
+    const y = 3 + rung * 2;
+    m.hold(SECTION_ANCHORS[sectionAt(y)]).step(7).bar([-0.3, y, 0.95], [0.3, y, 0.95], C.pearl, { finish: 'metal', radius: 0.008 });
+  }
+  m.hold(SECTION_ANCHORS[3]).step(7).round(-1, MAST_TOP - 1, -1, 2, 1, C.black, { studs: false });
+}, { bands: 4, liftScale: 0.75 });
 
 /** Rotating head: cab, jib, counter-jib with stacked weights and tie rods. */
 const HEAD = moc((m) => {
-  m.step(8).round(-1.1, 0, -1.1, 2.2, 1, C.pearl, { finish: 'metal', studs: false });
+  // The slewing head, jib and counter-jib travel as one rigid sub-assembly.
+  m.hold(1).step(8).round(-1.1, 0, -1.1, 2.2, 1, C.pearl, { finish: 'metal', studs: false });
   m.box(-1, 1, -0.8, 2, 1, 1.6, C.yellow, { studs: false });
   // Cab with glazing.
   m.step(9).box(-0.6, 0.4, 0.8, 1.6, 1.2, 1.6, C.yellow, { studs: false });
@@ -64,8 +75,8 @@ const HEAD = moc((m) => {
 });
 
 /** Exploded rise of the layers each sub-assembly stands on. */
-const MAST_LIFT = explodeLift(MAST, 0.05, 8);
-const HEAD_LIFT = explodeLift(HEAD, 0.03, 12);
+const MAST_LIFT = explodeLift(MAST, MAST_TOP + 1);
+const HEAD_LIFT = explodeLift(HEAD, 1);
 
 const TROLLEY = moc((m) => {
   m.box(-0.55, -0.4, -0.55, 1.1, 1, 1.1, C.black, { studs: false });
@@ -115,10 +126,10 @@ export function ExpansionCrane({ position }: { position: Vec3Tuple }) {
 
   return (
     <group position={position}>
-      <Build pieces={MAST} spreadGap={0.05} />
+      <Build pieces={MAST} />
       <Snap step={8} position={[0, MAST_TOP * PLATE, 0]} drop={1} lift={MAST_LIFT}>
         <group ref={turntable} rotation-y={REST_YAW}>
-          <Build pieces={HEAD} spreadGap={0.03} />
+          <Build pieces={HEAD} />
           <Snap step={12} lift={HEAD_LIFT}>
             <LegoLightFixture variant="stud" position={[0, 11 * PLATE, 0]} scale={0.6} />
             <group ref={trolley} position={[6 * U, 2.4 * PLATE, 0]}>

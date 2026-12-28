@@ -88,4 +88,4 @@ export function getExplodeOffset(project: ProjectModule): Vec3Tuple {
 
 /** Bounding spheres (world space) for the two un-focused hub views. */
 export const HUB_OVERVIEW_FRAME = { center: [0, 1.5, 0.1] as Vec3Tuple, radius: 4.2 };
-export const HUB_EXPLODED_FRAME = { center: [0, 3.2, 0.1] as Vec3Tuple, radius: 5.1 };
+export const HUB_EXPLODED_FRAME = { center: [0, 3.5, 0.1] as Vec3Tuple, radius: 5.8 };
