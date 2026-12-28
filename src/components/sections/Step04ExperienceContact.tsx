@@ -8,7 +8,6 @@ import { useTranslations } from '../../i18n/useTranslations';
 import { CV_URL } from '../layout/FixedHeader';
 import { LegoButton } from '../layout/LegoButton';
 import { StageControlButton } from '../layout/StageControlButton';
-import { StepBadge } from '../layout/StepBadge';
 
 const contact = PROFILE.contact;
 const mailAddress = 'mailto:' + contact.email;
@@ -186,11 +185,7 @@ export function Step04ExperienceContact() {
     <section id="experiencia" data-step="4" aria-labelledby="experience-title" className="py-12 lg:py-16">
       <div className="chapter-shell">
         <header className="text-center">
-          <StepBadge step={4} label={step4.badge} />
-          <h2 id="experience-title" className="chapter-title mt-4">{step4.title}</h2>
-          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-ink-secondary sm:text-base">
-            {step4.subtitle}
-          </p>
+          <h2 id="experience-title" className="chapter-title">{step4.title}</h2>
         </header>
 
         <div className="mx-auto mt-5 flex max-w-2xl flex-col items-center">
@@ -209,21 +204,14 @@ export function Step04ExperienceContact() {
             </div>
             <ol ref={timelineRef} aria-labelledby="timeline-title" className="grid gap-5 lg:gap-4">
               {EXPERIENCES.map((item) => {
-                const expId = item.id as keyof typeof step4.timelineBadges;
-                const badgeLabel = step4.timelineBadges[expId];
+                const expId = item.id as keyof typeof step4.experiences;
                 const localized = step4.experiences[expId];
                 return (
                   <li key={item.id} className="relative grid grid-cols-[40px_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)]">
                     <span aria-hidden="true" className="absolute top-3 left-2.5 size-4 -translate-x-1/2 rounded-full border-[3px] border-panel bg-lego-yellow shadow-[0_0_0_1px_var(--accent-edge)] lg:left-1/2" />
                     <article className={'studio-card col-start-2 lg:row-start-1 ' + (item.side === 'left' ? 'lg:col-start-1' : 'lg:col-start-3')}>
-                      <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3">
-                        <span className="font-mono text-[11px] font-medium tabular-nums text-ink-secondary">{localized.period}</span>
-                        <span className="editorial-label">
-                          <span aria-hidden="true" className="editorial-pin" style={{ backgroundColor: item.accentColor }} />
-                          {badgeLabel}
-                        </span>
-                      </div>
-                      <h4 className="mt-3 text-lg font-extrabold">{localized.role}</h4>
+                      <p className="text-xs tabular-nums text-ink-secondary">{localized.period}</p>
+                      <h4 className="mt-1.5 text-lg font-extrabold">{localized.role}</h4>
                       <p className="mt-0.5 text-sm font-semibold">{localized.organization}{localized.location && ' · ' + localized.location}</p>
                       <p className="mt-3 text-sm leading-relaxed text-ink-secondary">{localized.summary}</p>
                     </article>

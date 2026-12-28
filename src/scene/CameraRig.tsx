@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { MathUtils, PerspectiveCamera, Spherical, Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { PROJECTS } from '../data/projects';
@@ -11,13 +11,10 @@ import {
 } from './modules/moduleLayout';
 import { FAREWELL_FRAME } from './sections/TimelineScene';
 
-export const CAMERA_SWAY_YAW = 0.21;
-export const CAMERA_SWAY_PITCH = 0.045;
-export const CAMERA_SWAY_SPEED = 0.92;
-
-const CAMERA_SWAY_PITCH_PHASE = Math.PI / 2;
-const CAMERA_SWAY_IDLE_DELAY = 700;
-const CAMERA_SWAY_FADE_SECONDS = 0.5;
+/** The camera only answers the cursor: a few degrees of parallax, then it rests. */
+const PARALLAX_YAW = 0.085;
+const PARALLAX_PITCH = 0.04;
+const PARALLAX_IDLE_DELAY = 700;
 const MIN_POLAR_ANGLE = 0.25;
 const MAX_POLAR_ANGLE = Math.PI - MIN_POLAR_ANGLE;
 
@@ -90,13 +87,26 @@ export function CameraRig() {
   const renderCamera = useThree((state) => state.camera);
   const orbitCamera = useMemo(() => renderCamera.clone(), [renderCamera]);
   const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
-  const sway = useRef({
+  const parallax = useRef({
     dragging: false,
     resumeAt: 0,
-    fadeTime: 0,
+    pointerX: 0,
+    pointerY: 0,
+    x: 0,
+    y: 0,
     offset: new Vector3(),
     spherical: new Spherical(),
   }).current;
+
+  useEffect(() => {
+    const move = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      parallax.pointerX = (event.clientX / window.innerWidth) * 2 - 1;
+      parallax.pointerY = (event.clientY / window.innerHeight) * 2 - 1;
+    };
+    window.addEventListener('pointermove', move, { passive: true });
+    return () => window.removeEventListener('pointermove', move);
+  }, [parallax]);
   const motion = useRef({
     position: KEYFRAMES[1].position.clone(),
     target: KEYFRAMES[1].target.clone(),
@@ -149,9 +159,9 @@ export function CameraRig() {
       orbit.enableDamping = true;
       orbitCamera.position.copy(savedPosition);
     }
-    if (!state.isOrbitEnabled && sway.dragging) {
-      sway.dragging = false;
-      sway.resumeAt = performance.now() + CAMERA_SWAY_IDLE_DELAY;
+    if (!state.isOrbitEnabled && parallax.dragging) {
+      parallax.dragging = false;
+      parallax.resumeAt = performance.now() + PARALLAX_IDLE_DELAY;
     }
     motion.step = activeStep;
     motion.resetTick = state.cameraResetTick;
@@ -173,25 +183,23 @@ export function CameraRig() {
     orbit.target.copy(lookAt);
   }, -2);
 
-  // Drei updates the orbit camera at priority -1. Only the rendered camera gets the sway.
-  useFrame(({ camera, clock }, delta) => {
+  // Drei updates the orbit camera at priority -1. Only the rendered camera gets the parallax.
+  useFrame(({ camera }, delta) => {
     const orbit = controls.current;
     if (!orbit) return;
     camera.position.copy(orbitCamera.position);
     camera.quaternion.copy(orbitCamera.quaternion);
-    if (reducedMotion.matches || sway.dragging || performance.now() < sway.resumeAt) {
-      sway.fadeTime = 0;
-      return;
-    }
-    sway.fadeTime = Math.min(sway.fadeTime + delta, CAMERA_SWAY_FADE_SECONDS);
-    const weight = MathUtils.smoothstep(sway.fadeTime, 0, CAMERA_SWAY_FADE_SECONDS);
+    if (reducedMotion.matches || parallax.dragging) return;
+    const resting = performance.now() < parallax.resumeAt || usePortfolioStore.getState().isOrbitEnabled;
+    parallax.x = MathUtils.damp(parallax.x, resting ? 0 : parallax.pointerX, 4, delta);
+    parallax.y = MathUtils.damp(parallax.y, resting ? 0 : parallax.pointerY, 4, delta);
+    if (Math.abs(parallax.x) < 0.001 && Math.abs(parallax.y) < 0.001) return;
 
-    const phase = clock.elapsedTime * CAMERA_SWAY_SPEED;
-    const { spherical, offset } = sway;
+    const { spherical, offset } = parallax;
     spherical.setFromVector3(offset.copy(orbitCamera.position).sub(orbit.target));
-    spherical.theta += Math.sin(phase) * CAMERA_SWAY_YAW * weight;
+    spherical.theta -= parallax.x * PARALLAX_YAW;
     spherical.phi = MathUtils.clamp(
-      spherical.phi - Math.sin(phase + CAMERA_SWAY_PITCH_PHASE) * CAMERA_SWAY_PITCH * weight,
+      spherical.phi - parallax.y * PARALLAX_PITCH,
       orbit.minPolarAngle, orbit.maxPolarAngle,
     );
     camera.position.setFromSpherical(spherical).add(orbit.target);
@@ -204,17 +212,17 @@ export function CameraRig() {
       camera={orbitCamera}
       domElement={canvas}
       onStart={() => {
-        if (sway.dragging) return;
-        // Start dragging from the pose already on screen, including its current sway.
+        if (parallax.dragging) return;
+        // Start dragging from the pose already on screen, including its current parallax.
         orbitCamera.position.copy(renderCamera.position);
         orbitCamera.quaternion.copy(renderCamera.quaternion);
-        sway.dragging = true;
-        sway.fadeTime = 0;
+        parallax.x = parallax.y = 0;
+        parallax.dragging = true;
       }}
       onEnd={() => {
-        if (!sway.dragging) return;
-        sway.dragging = false;
-        sway.resumeAt = performance.now() + CAMERA_SWAY_IDLE_DELAY;
+        if (!parallax.dragging) return;
+        parallax.dragging = false;
+        parallax.resumeAt = performance.now() + PARALLAX_IDLE_DELAY;
       }}
       enabled={false}
       enableDamping

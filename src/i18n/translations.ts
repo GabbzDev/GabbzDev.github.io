@@ -43,7 +43,6 @@ export interface PortfolioTranslations {
     languageSwitchAria: string;
   };
   common: {
-    scrollCue: string;
     loading3d: string;
     webglFallback: string;
     controls: {
@@ -56,7 +55,6 @@ export interface PortfolioTranslations {
     };
   };
   step1: {
-    badge: string;
     title: string;
     subtitle: string;
     description: string;
@@ -64,7 +62,6 @@ export interface PortfolioTranslations {
     secondaryCta: string;
   };
   step2: {
-    badge: string;
     title: string;
     aboutCardTitle: string;
     bio: string;
@@ -75,9 +72,7 @@ export interface PortfolioTranslations {
     stackLayers: Record<StackLayerId, LocalizedStackLayer>;
   };
   step3: {
-    badge: string;
     title: string;
-    fullViewCounter: string;
     specsTitle: string;
     defaultRole: string;
     defaultHighlights: string[];
@@ -92,11 +87,8 @@ export interface PortfolioTranslations {
     projects: Record<string, LocalizedProjectCopy>;
   };
   step4: {
-    badge: string;
     title: string;
-    subtitle: string;
     timelineTitle: string;
-    timelineBadges: Record<'undb-software-house' | 'lasete' | 'kodland', string>;
     experiences: Record<'undb-software-house' | 'lasete' | 'kodland', LocalizedExperienceCopy>;
     contactPlacardTitle: string;
     contact: {
@@ -146,7 +138,6 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       languageSwitchAria: 'Alternar idioma entre Português e Inglês',
     },
     common: {
-      scrollCue: 'ROLE PARA...',
       loading3d: 'Carregando visualização 3D…',
       webglFallback: 'Visualização 3D indisponível neste navegador.',
       controls: {
@@ -159,7 +150,6 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       },
     },
     step1: {
-      badge: 'ENGENHARIA DE SOFTWARE',
       title: 'CONSTRUINDO SOFTWARE, BLOCO POR BLOCO.',
       subtitle: 'Gabriel Castro de Sousa • Desenvolvedor de Software',
       description:
@@ -168,7 +158,6 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       secondaryCta: 'Ver Currículo',
     },
     step2: {
-      badge: 'SOBRE & STACK',
       title: 'MEUS BLOCOS DE CONSTRUÇÃO',
       aboutCardTitle: 'O CONSTRUTOR',
       bio: 'Estudante de Engenharia de Software na UNDB (previsão de conclusão em 07/2027), com perfil generalista e vivência prática em software, interfaces web, automação, ambientes Linux, realidade virtual e ensino de programação.',
@@ -207,9 +196,7 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       },
     },
     step3: {
-      badge: 'CONSTRUÇÃO MODULAR',
       title: 'PROJETOS EM DESTAQUE',
-      fullViewCounter: 'VISÃO COMPLETA',
       specsTitle: 'ESPECIFICAÇÕES DO BLOCO',
       defaultRole: 'Base modular com três projetos',
       defaultHighlights: [
@@ -308,15 +295,8 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       },
     },
     step4: {
-      badge: 'EXPERIÊNCIA & CONTATO',
       title: 'VAMOS CONSTRUIR ALGO INCRÍVEL?',
-      subtitle: 'Uma jornada pela realidade virtual, pela segurança e pelo ensino de programação.',
       timelineTitle: 'MANUAL DE INSTRUÇÕES',
-      timelineBadges: {
-        'undb-software-house': 'Realidade virtual',
-        lasete: 'Cibersegurança',
-        kodland: 'Lua / Roblox',
-      },
       experiences: {
         'undb-software-house': {
           period: '07/2023 – 03/2025',
@@ -389,7 +369,6 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       languageSwitchAria: 'Switch language between Portuguese and English',
     },
     common: {
-      scrollCue: 'SCROLL TO...',
       loading3d: 'Loading 3D viewport…',
       webglFallback: '3D viewport is unavailable in this browser.',
       controls: {
@@ -402,7 +381,6 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       },
     },
     step1: {
-      badge: 'SOFTWARE ENGINEERING',
       title: 'BUILDING SOFTWARE, BRICK BY BRICK.',
       subtitle: 'Gabriel Castro de Sousa • Software Developer',
       description:
@@ -411,7 +389,6 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       secondaryCta: 'View Resume',
     },
     step2: {
-      badge: 'ABOUT & STACK',
       title: 'MY BUILDING BLOCKS',
       aboutCardTitle: 'THE BUILDER',
       bio: 'Software Engineering undergraduate at UNDB (expected graduation 07/2027), with a generalist mindset and hands-on experience across software engineering, web interfaces, automation, Linux environments, virtual reality, and programming instruction.',
@@ -450,9 +427,7 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       },
     },
     step3: {
-      badge: 'MODULAR BUILD',
       title: 'FEATURED PROJECTS',
-      fullViewCounter: 'FULL VIEW',
       specsTitle: 'BLOCK SPECIFICATIONS',
       defaultRole: 'Modular baseplate with three projects',
       defaultHighlights: [
@@ -551,15 +526,8 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       },
     },
     step4: {
-      badge: 'EXPERIENCE & CONTACT',
       title: "LET'S BUILD SOMETHING GREAT?",
-      subtitle: 'A journey across virtual reality, cybersecurity, and programming education.',
       timelineTitle: 'INSTRUCTION MANUAL',
-      timelineBadges: {
-        'undb-software-house': 'Virtual Reality',
-        lasete: 'Cybersecurity',
-        kodland: 'Lua / Roblox',
-      },
       experiences: {
         'undb-software-house': {
           period: '07/2023 – 03/2025',

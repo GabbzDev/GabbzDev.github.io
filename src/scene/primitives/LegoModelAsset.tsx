@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { AnimationMixer, Box3, Group, LoopRepeat, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from 'three';
 import type { AnimationAction, Material, Mesh, Object3D } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { prefersReducedMotion, useStopMotionFrame } from '../animation/stopMotion';
+import { prefersReducedMotion, useMotionFrame } from '../motion/motion';
 import { configureModelLoader } from '../models/loadModel';
 import type { MINIFIG_ABS_FINISH } from './legoMetrics';
 
@@ -133,7 +133,7 @@ export default function LegoModelAsset({ url, isExploded, animationName, absFini
     mixer.update(0);
   }, [clip, mixer]);
 
-  useStopMotionFrame((_, delta, reduced) => {
+  useMotionFrame((_, delta, reduced) => {
     if (!reduced && delta > 0 && currentAction.current) mixer.update(delta);
     if (offsets.length === 0) return;
     const target = isExploded ? 1 : 0;

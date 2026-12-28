@@ -1,65 +1,86 @@
-import { useFrame } from '@react-three/fiber';
-import { useStopMotionFrame } from '../animation/stopMotion';
 import { useEffect, useMemo, useRef } from 'react';
 import { BoxGeometry, EdgesGeometry } from 'three';
 import type { Group, LineBasicMaterial } from 'three';
-import { ProceduralBrick } from '../primitives/ProceduralBrick';
-import { BRICK_HEIGHT, PLATE_HEIGHT, STUD_PITCH } from '../primitives/legoMetrics';
+import { Build, explodeLift, Lift, Snap } from '../kit/Build';
+import { C } from '../kit/palette';
+import { moc, PLATE, U } from '../kit/pieces';
+import { spring, stepSpring, useMotionFrame } from '../motion/motion';
 import { ExpansionCrane } from './ExpansionCrane';
 import { useModuleMotion } from './ModuleShell';
 import { getModuleLayout } from './moduleLayout';
 import type { ModuleProps } from './moduleLayout';
-import { LEGO_YELLOW, Part } from './moduleParts';
 
-const GHOST_WIDTH = 2;
-const GHOST_DEPTH = 2;
-const GHOST_HEIGHT = BRICK_HEIGHT + PLATE_HEIGHT;
+const GHOST_HEIGHT = 16 * PLATE;
 
-/** Translucent placeholder snapped onto the free baseplate studs. */
-function GhostSlot({ color }: { color: string }) {
+/** Building site: an open foundation waiting for the next module, with staged parts. */
+const SITE = moc((m) => {
+  // Foundation frame around an exposed stud field.
+  m.step(0).box(-4, 0, -4, 8, 1, 8, C.darkTan);
+  m.step(1).tile(-4, 1, -4, 8, 1, C.black).tile(-4, 1, 3, 8, 1, C.black);
+  m.tile(-4, 1, -3, 1, 6, C.black).tile(3, 1, -3, 1, 6, C.black);
+  // Hazard stripes on the frame.
+  m.step(2);
+  for (let index = 0; index < 4; index++) {
+    m.tile(-4 + index * 2, 2, -4, 1, 1, C.yellow).tile(-3 + index * 2, 2, 3, 1, 1, C.yellow);
+  }
+  // Corner stakes with lamps.
+  m.step(3);
+  for (const x of [-4.4, 3.8]) {
+    for (const z of [-4.4, 3.8]) {
+      m.box(x, 0, z, 0.6, 7, 0.6, C.yellow, { studs: false }).box(x - 0.05, 7, z - 0.05, 0.7, 0.6, 0.7, C.black, { studs: false });
+      m.dome(x + 0.05, 7.6, z + 0.05, 0.5, 1, C.transYellow, { finish: 'trans' });
+    }
+  }
+  // Palette of waiting parts in front.
+  m.step(4).box(-4, 0, 4.6, 3, 1, 2, C.brown, { studs: false });
+  m.step(5).box(-4, 1, 4.6, 2, 3, 1, C.blue).box(-2, 1, 4.6, 1, 3, 2, C.lightGray);
+  m.step(6).box(-4, 4, 4.6, 2, 1, 1, C.red).slope(-4, 1, 5.7, 2, 3, 1, C.green, 'front');
+  m.step(7).round(1, 0, 5, 1, 3, C.orange).tile(2.2, 0, 5.4, 2, 1, C.yellow).box(2.6, 0, 4.4, 1, 1, 1, C.azure);
+  // Traffic cone.
+  m.step(8).box(0, 0, 4.6, 0.9, 0.6, 0.9, C.black, { studs: false }).cone(0.05, 0.6, 4.65, 0.8, 3, C.orange, { studs: false });
+});
+
+const MARKER = moc((m) => {
+  m.slope(-1, 0, -0.4, 1, 3, 0.8, C.yellow, 'left').slope(0, 0, -0.4, 1, 3, 0.8, C.yellow, 'right');
+  m.box(-0.45, 3, -0.4, 0.9, 4, 0.8, C.yellow);
+});
+
+/** Dashed volume of the module that does not exist yet. */
+function GhostSlot() {
   const motion = useModuleMotion();
   const outline = useRef<LineBasicMaterial>(null);
   const marker = useRef<Group>(null);
+  const bounce = useRef(spring()).current;
+  const state = useRef({ beat: -1 }).current;
   const edges = useMemo(() => {
-    const box = new BoxGeometry(GHOST_WIDTH * STUD_PITCH, GHOST_HEIGHT, GHOST_DEPTH * STUD_PITCH);
+    const box = new BoxGeometry(6 * U, GHOST_HEIGHT, 6 * U);
     const geometry = new EdgesGeometry(box);
     box.dispose();
     return geometry;
   }, []);
 
   useEffect(() => () => edges.dispose(), [edges]);
-
-  useFrame(({ clock }) => {
-    const time = clock.elapsedTime;
-    if (outline.current) outline.current.opacity = (0.5 + 0.35 * Math.sin(time * 2.1)) * (1 - 0.5 * motion.dim);
-  });
-  useStopMotionFrame((sample, _, reduced) => {
-    const time = reduced ? 0 : sample;
-    if (marker.current) {
-      marker.current.position.y = 0.26 + Math.sin(time * 1.5) * 0.04;
-      marker.current.rotation.y = time * 0.9;
+  useMotionFrame((time, delta, reduced) => {
+    const active = Math.max(motion.hover, motion.select);
+    if (outline.current) outline.current.opacity = (0.28 + active * 0.55) * (1 - 0.6 * motion.dim);
+    if (!marker.current || reduced) return;
+    // The arrow taps the empty studs like someone testing where the next brick goes.
+    const beat = Math.floor(time / (active > 0.5 ? 0.9 : 3));
+    if (beat !== state.beat) {
+      state.beat = beat;
+      bounce.velocity -= 1.6;
     }
+    stepSpring(bounce, 0, delta, 130, 9);
+    marker.current.position.y = 7 * PLATE + Math.max(-4 * PLATE, bounce.value);
   });
 
   return (
     <group>
-      <ProceduralBrick width={GHOST_WIDTH} depth={GHOST_DEPTH} height={BRICK_HEIGHT} color={color} ghost />
-      <ProceduralBrick position-y={BRICK_HEIGHT} width={GHOST_WIDTH} depth={GHOST_DEPTH} height={PLATE_HEIGHT} color={color} ghost />
-      <lineSegments geometry={edges} position-y={GHOST_HEIGHT / 2}>
-        <lineBasicMaterial ref={outline} color="#6b7280" transparent opacity={0.7} userData={{ noDim: true }} />
+      <lineSegments geometry={edges} position-y={GHOST_HEIGHT / 2 + 2 * PLATE}>
+        <lineBasicMaterial ref={outline} color="#8b94a3" transparent opacity={0.3} userData={{ noDim: true }} />
       </lineSegments>
-      {[-1, 1].flatMap((x) => [-1, 1].map((z) => (
-        <Part
-          key={`${x}${z}`}
-          size={[0.07, 0.34, 0.07]}
-          color={LEGO_YELLOW}
-          position={[x * (GHOST_WIDTH * STUD_PITCH / 2 + 0.03), 0.17, z * (GHOST_DEPTH * STUD_PITCH / 2 + 0.03)]}
-          radius={0.02}
-        />
-      )))}
-      <group ref={marker} position-z={1.05}>
-        <Part size={[0.42, 0.11, 0.11]} color={LEGO_YELLOW} radius={0.03} />
-        <Part size={[0.11, 0.42, 0.11]} color={LEGO_YELLOW} radius={0.03} />
+      <group ref={marker} position-y={7 * PLATE}>
+        <Build pieces={MARKER} />
       </group>
     </group>
   );
@@ -68,8 +89,13 @@ function GhostSlot({ color }: { color: string }) {
 export function ExpansionSlotModule({ project }: ModuleProps) {
   return (
     <group position-y={getModuleLayout(project.id).bottomY}>
-      <GhostSlot color={project.color} />
-      <ExpansionCrane position={[-0.55, 0, -1.25]} />
+      <Build pieces={SITE} spreadGap={0.06} />
+      <Snap step={9} drop={1.1} lift={explodeLift(SITE, 0.06, 9)}>
+        <GhostSlot />
+      </Snap>
+      <Lift by={explodeLift(SITE, 0.06, 2)}>
+        <ExpansionCrane position={[-0.55, 0, -1.25]} />
+      </Lift>
     </group>
   );
 }

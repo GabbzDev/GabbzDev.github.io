@@ -34,8 +34,9 @@ src/
 ├── scene/                # FRONTEND 3D APENAS (R3F / Three.js)
 │   ├── StageCanvas.tsx
 │   ├── CameraRig.tsx
+│   ├── kit/              # Peças (bricks, plates, tiles, slopes...) e montagem
+│   ├── motion/           # Molas, encaixe e coreografia
 │   ├── primitives/
-│   │   └── ProceduralBrick.tsx
 │   ├── sections/
 │   │   ├── HeroScene.tsx
 │   │   ├── StackTowerScene.tsx
@@ -45,8 +46,6 @@ src/
 ├── components/           # UI / HUD HTML APENAS
 │   ├── layout/
 │   │   ├── FixedHeader.tsx
-│   │   ├── StepBadge.tsx
-│   │   ├── ScrollCue.tsx
 │   │   └── LegoButton.tsx
 │   └── sections/
 │       ├── Step01Hero.tsx

@@ -4,7 +4,6 @@ import { ChevronDown } from 'lucide-react';
 import { STACK_LAYERS } from '../../data/stack';
 import { useTranslations } from '../../i18n/useTranslations';
 import { StageControlButton } from '../layout/StageControlButton';
-import { StepBadge } from '../layout/StepBadge';
 
 export function Step02Stack() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -30,8 +29,7 @@ export function Step02Stack() {
     <section ref={sectionRef} id="sobre" data-step="2" aria-labelledby="stack-title" className="py-12 lg:py-16">
       <div className="chapter-shell">
         <header className="text-center">
-          <StepBadge step={2} label={step2.badge} />
-          <h2 id="stack-title" className="chapter-title mt-4">{step2.title}</h2>
+          <h2 id="stack-title" className="chapter-title">{step2.title}</h2>
         </header>
 
         <div className="stage-card-grid relative mt-5 grid gap-5 lg:items-center xl:gap-8">

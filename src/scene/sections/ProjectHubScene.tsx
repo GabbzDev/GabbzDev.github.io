@@ -1,11 +1,9 @@
 import { LegoLightFixture } from '../primitives/LegoLightFixture';
-import { useStopMotionFrame } from '../animation/stopMotion';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import type { Group } from 'three';
 import type { ThreeElements } from '@react-three/fiber';
 import { PROJECTS } from '../../data/projects';
-import type { PortfolioState } from '../../store/usePortfolioStore';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { AutoCutModule } from '../modules/AutoCutModule';
 import { ExpansionSlotModule } from '../modules/ExpansionSlotModule';
@@ -16,8 +14,9 @@ import { SmpCombatModule } from '../modules/SmpCombatModule';
 import { HUB_BASE_Y } from '../modules/moduleLayout';
 import type { ModuleProps } from '../modules/moduleLayout';
 import { LegoModelSlot } from '../primitives/LegoModelSlot';
-import { ProceduralBrick } from '../primitives/ProceduralBrick';
-import { snapOffset, useAssemblyTime } from './assemblyMotion';
+import { Build } from '../kit/Build';
+import { moc } from '../kit/pieces';
+import { snapPose, useAssemblyTime, useMotionFrame } from '../motion/motion';
 
 const MODULE_BUILDERS: Record<string, ComponentType<ModuleProps>> = {
   'portable-penguin': PortablePenguinModule,
@@ -26,13 +25,12 @@ const MODULE_BUILDERS: Record<string, ComponentType<ModuleProps>> = {
   'expansion-slot': ExpansionSlotModule,
 };
 
-function pauseBaseplate({ activeStep, selectedProjectId, isOrbitEnabled }: PortfolioState) {
-  return activeStep !== 3 || selectedProjectId !== null || isOrbitEnabled;
-}
-
 /** Data-driven fallback so a new entry in `projects.ts` still shows up as a placeholder block. */
 function GenericModule({ project }: ModuleProps) {
-  return <ProceduralBrick width={2} depth={2} color={project.color} ghost={project.status === 'coming-soon'} />;
+  const pieces = useMemo(() => moc((m) => {
+    m.box(-4, 0, -4, 8, 3, 8, project.color).box(-2, 3, -2, 4, 3, 4, project.color);
+  }), [project.color]);
+  return <Build pieces={pieces} />;
 }
 
 function ProjectModel({ project, fallback }: ModuleProps & { fallback: ReactNode }) {
@@ -44,17 +42,17 @@ export function ProjectHubScene(props: ThreeElements['group']) {
   const clock = useAssemblyTime(3);
   const baseplate = useRef<Group>(null);
 
-  useStopMotionFrame(() => {
-    // The baseplate rises into place first; modules then drop onto its studs in cascade.
-    if (baseplate.current) baseplate.current.position.y = snapOffset(clock.current, 0, -2.2, 0.6, 0);
+  useMotionFrame(() => {
+    // The baseplate seats first; the modules are then built onto it layer by layer.
+    if (baseplate.current) baseplate.current.position.y = snapPose(clock.current + 0.001, 0, -1.4).y;
   });
 
   return (
     <group {...props} position-y={HUB_BASE_Y}>
-      <group ref={baseplate} position-y={-2.2}>
+      <group ref={baseplate} position-y={-1.4}>
         <LegoLightFixture variant="flood" position={[2.65, 0, 1.85]} rotation-y={-0.6} power={13} />
         <LegoLightFixture variant="flood" position={[-2.82, 0, 1.65]} rotation-y={2.65} power={13} />
-        <RoundBaseplate outerRadius={4.1} upperRadius={3.55} studRadius={3.3} pauseWhen={pauseBaseplate} />
+        <RoundBaseplate outerRadius={4.1} upperRadius={3.55} studRadius={3.3} notchOnSelect />
       </group>
       {PROJECTS.map((project, order) => {
         const Module = MODULE_BUILDERS[project.id] ?? GenericModule;

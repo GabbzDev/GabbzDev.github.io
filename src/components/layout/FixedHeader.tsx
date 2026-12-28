@@ -168,10 +168,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
         hidden={!menuOpen}
         className="max-h-[calc(100dvh-var(--header-height))] overflow-y-auto border-t border-border-subtle bg-panel px-5 py-4 sm:px-8 lg:hidden"
       >
-        <div className="mb-3 flex items-center justify-between border-b border-border-subtle pb-3">
-          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-            PT / EN
-          </span>
+        <div className="mb-3 flex items-center justify-end border-b border-border-subtle pb-3">
           <div className="flex items-center gap-2"><LocaleSwitch /><ThemeSwitch /></div>
         </div>
         {NAVIGATION.map(({ id }) => (

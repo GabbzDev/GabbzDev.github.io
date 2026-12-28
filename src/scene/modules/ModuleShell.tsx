@@ -1,15 +1,15 @@
 import { useThree } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
-import { createContext, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Color, MathUtils, ShaderChunk } from 'three';
 import type { Group, Material, Mesh, Object3D } from 'three';
 import type { ProjectModule } from '../../data/projects';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
-import { useStopMotionFrame } from '../animation/stopMotion';
+import { AssemblyContext } from '../kit/Build';
+import { keepShadowsFresh, spring as createSpring, stepSpring, useMotionFrame } from '../motion/motion';
+import type { AssemblyClock } from '../motion/motion';
 import { STUD_PITCH } from '../primitives/legoMetrics';
-import { snapOffset } from '../sections/assemblyMotion';
-import type { useAssemblyTime } from '../sections/assemblyMotion';
 import { getExplodeOffset, getExtraction, getModuleLayout } from './moduleLayout';
 import type { ModuleLayout } from './moduleLayout';
 import { METAL_FINISH } from './moduleParts';
@@ -41,13 +41,15 @@ export function useModuleMotion() {
   return useContext(ModuleMotionContext);
 }
 
-const HOVER_LIFT = 0.08;
+/** Downward impulse on hover: the module presses into its studs and pops back. */
+const HOVER_PRESS = -0.55;
+const HOVER_LIFT = 0.05;
 const RECEDE_DISTANCE = 0.24;
 const DIM_DESATURATION = 0.8;
 const DIM_OPACITY = 0.3;
-/** Underdamped spring (zeta ~ 0.66): the module overshoots slightly and clicks back into its pins. */
-const SPRING_STIFFNESS = 70;
-const SPRING_DAMPING = 11;
+/** Underdamped spring (zeta ~ 0.55): the module overshoots and clicks back into its pins. */
+const SPRING_STIFFNESS = 150;
+const SPRING_DAMPING = 13.5;
 
 interface DimBase {
   material: DimmableMaterial;
@@ -120,7 +122,7 @@ function ConnectorPins({ layout }: { layout: ModuleLayout }) {
     }
   }
 
-  useStopMotionFrame(() => {
+  useMotionFrame(() => {
     if (!pins.current) return;
     const extension = MathUtils.smoothstep(motion.explode, 0.05, 0.85);
     pins.current.visible = extension > 0.01;
@@ -148,7 +150,7 @@ function ConnectorPins({ layout }: { layout: ModuleLayout }) {
 interface ModuleShellProps {
   project: ProjectModule;
   order: number;
-  clock: ReturnType<typeof useAssemblyTime>;
+  clock: AssemblyClock;
   children: ReactNode;
 }
 
@@ -160,12 +162,21 @@ export function ModuleShell({
   const canvas = useThree((state) => state.gl.domElement);
   const layout = getModuleLayout(project.id);
   const motion = useRef<ModuleMotion>({ ...IDLE_MOTION }).current;
-  const spring = useRef({ position: 0, velocity: 0, wasOut: false, dimApplied: 0 }).current;
+  const extract = useRef(createSpring()).current;
+  const bob = useRef(createSpring()).current;
+  const tiltX = useRef(createSpring()).current;
+  const tiltZ = useRef(createSpring()).current;
+  const spring = useRef({ wasOut: false, wasHovered: false, dimApplied: 0 }).current;
+  const pointer = useRef({ x: 0, z: 0 }).current;
   const dimMaterials = useRef<DimBase[]>([]);
   const [slotX, slotY, slotZ] = project.gridSlot;
   const extraction = getExtraction(project);
   const explodeOffset = getExplodeOffset(project);
-  const drop = 3.2 + order * 0.45;
+  const assembly = useMemo(() => ({
+    clock,
+    delay: 0.35 + order * 0.5,
+    spread: () => motion.explode,
+  }), [clock, motion, order]);
 
   useEffect(() => {
     const unsubscribe = usePortfolioStore.subscribe((state, previous) => {
@@ -213,53 +224,51 @@ export function ModuleShell({
     };
   }, [spring]);
 
-  useStopMotionFrame((_, elapsed, reduced) => {
+  useMotionFrame((_, delta, reduced) => {
     const outer = group.current;
     if (!outer) return;
-    const delta = Math.min(elapsed, 0.25);
     const state = usePortfolioStore.getState();
     const selected = state.selectedProjectId === project.id;
     const receded = state.selectedProjectId !== null && !selected;
     const hovered = state.hoveredProjectId === project.id && !selected;
 
-    // Integrate the spring in small steps, publishing just one LEGO pose per sample.
     const goal = selected ? 1 : 0;
+    let moving = false;
     if (reduced) {
-      spring.position = goal;
-      spring.velocity = 0;
+      extract.value = goal;
+      extract.velocity = bob.value = bob.velocity = 0;
     } else {
-      const substeps = Math.ceil(delta * 60);
-      const dt = substeps === 0 ? 0 : delta / substeps;
-      for (let index = 0; index < substeps; index++) {
-        spring.velocity += (SPRING_STIFFNESS * (goal - spring.position) - SPRING_DAMPING * spring.velocity) * dt;
-        spring.position += spring.velocity * dt;
-      }
-      if (Math.abs(goal - spring.position) < 0.002 && Math.abs(spring.velocity) < 0.015) {
-        spring.position = goal;
-        spring.velocity = 0;
-      }
+      if (hovered && !spring.wasHovered) bob.velocity += HOVER_PRESS;
+      moving = stepSpring(extract, goal, delta, SPRING_STIFFNESS, SPRING_DAMPING);
+      moving = stepSpring(bob, hovered ? HOVER_LIFT : 0, delta, 320, 15) || moving;
+      // The hovered module leans a few degrees towards the cursor, like a part being nudged.
+      moving = stepSpring(tiltX, hovered ? pointer.z * 0.045 : 0, delta, 130, 14) || moving;
+      moving = stepSpring(tiltZ, hovered ? -pointer.x * 0.045 : 0, delta, 130, 14) || moving;
     }
-    if (spring.position > 0.6) spring.wasOut = true;
-    const reseated = spring.wasOut && !selected && spring.position < 0.05;
-    if (reseated) spring.wasOut = false;
+    spring.wasHovered = hovered;
+    if (extract.value > 0.6) spring.wasOut = true;
+    if (spring.wasOut && !selected && extract.value < 0.05) {
+      spring.wasOut = false;
+      bob.velocity -= 0.5;
+    }
 
-    motion.select = Math.max(0, spring.position);
+    motion.select = Math.max(0, extract.value);
     motion.hover = reduced ? 0 : MathUtils.damp(motion.hover, hovered ? 1 : 0, 14, delta);
     motion.dim = reduced ? Number(receded) : MathUtils.damp(motion.dim, Number(receded), 6, delta);
     motion.explode = reduced ? Number(state.isExploded) : MathUtils.damp(motion.explode, Number(state.isExploded), 8, delta);
+    if (moving || Math.abs(motion.explode - Number(state.isExploded)) > 0.002) keepShadowsFresh();
     motion.layer = MathUtils.clamp(
       Math.max(motion.select, motion.explode * 0.85) + motion.hover * 0.22, 0, 1,
     );
 
-    const arrival = snapOffset(clock.current, 0.62 + order * 0.34, drop, 0.42, 0.14);
-    const seat = !reduced && reseated ? 0.025 : 0;
     outer.position.set(
-      slotX + extraction[0] * spring.position + explodeOffset[0] * motion.explode,
-      slotY + extraction[1] * spring.position + explodeOffset[1] * motion.explode
-        + motion.hover * HOVER_LIFT + seat + arrival - motion.dim * 0.03,
-      slotZ + extraction[2] * spring.position + explodeOffset[2] * motion.explode
+      slotX + extraction[0] * extract.value + explodeOffset[0] * motion.explode,
+      slotY + extraction[1] * extract.value + explodeOffset[1] * motion.explode
+        + bob.value - motion.dim * 0.03,
+      slotZ + extraction[2] * extract.value + explodeOffset[2] * motion.explode
         - motion.dim * RECEDE_DISTANCE,
     );
+    outer.rotation.set(tiltX.value, 0, tiltZ.value);
 
     const dim = motion.dim < 0.002 ? 0 : motion.dim;
     if (dim !== spring.dimApplied && (dim === 0 || Math.abs(dim - spring.dimApplied) > 0.002)) {
@@ -267,6 +276,13 @@ export function ModuleShell({
       for (const material of dimMaterials.current) dimMaterial(material, dim);
     }
   }, -0.25);
+
+  const pointerMove = (event: ThreeEvent<PointerEvent>) => {
+    const node = group.current;
+    if (!node) return;
+    pointer.x = MathUtils.clamp(event.point.x - node.matrixWorld.elements[12], -1, 1);
+    pointer.z = MathUtils.clamp(event.point.z - node.matrixWorld.elements[14], -1, 1);
+  };
 
   const pointerOver = (event: ThreeEvent<PointerEvent>) => {
     const state = usePortfolioStore.getState();
@@ -296,13 +312,14 @@ export function ModuleShell({
     <ModuleMotionContext.Provider value={motion}>
       <group
         ref={group}
-        position={[slotX, slotY + drop, slotZ]}
+        position={[slotX, slotY, slotZ]}
+        onPointerMove={pointerMove}
         onPointerOver={pointerOver}
         onPointerOut={pointerOut}
         onClick={click}
       >
         <group ref={content} position={layout.contentOffset}>
-          {children}
+          <AssemblyContext.Provider value={assembly}>{children}</AssemblyContext.Provider>
           <ConnectorPins layout={layout} />
         </group>
       </group>

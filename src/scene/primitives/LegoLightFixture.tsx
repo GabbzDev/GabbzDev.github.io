@@ -4,7 +4,7 @@ import type { ThreeElements } from '@react-three/fiber';
 import { AdditiveBlending, DataTexture, LinearFilter, MathUtils } from 'three';
 import type { Group, MeshStandardMaterial, PointLight, SpriteMaterial } from 'three';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
-import { prefersReducedMotion, snapImpact, useStopMotionFrame } from '../animation/stopMotion';
+import { prefersReducedMotion, spring, stepSpring, useMotionFrame } from '../motion/motion';
 import { Cylinder, GRAPHITE, Rod, STEEL } from '../modules/moduleParts';
 
 function makeHalo() {
@@ -34,7 +34,7 @@ export function LegoLightFixture({ variant, power = 0, ...placement }: Props) {
   const light = useRef<PointLight>(null);
   const activation = useRef(usePortfolioStore.getState().theme === 'dark' ? 1 : 0);
   const elapsed = useRef(activation.current === 1 ? 0.15 : 0);
-  const pose = useRef({ target: activation.current, scale: activation.current, from: activation.current, time: Infinity });
+  const pose = useRef(spring(activation.current)).current;
   const stud = variant === 'stud';
   const desk = variant === 'desk';
 
@@ -51,22 +51,15 @@ export function LegoLightFixture({ variant, power = 0, ...placement }: Props) {
     if (light.current) light.current.intensity = power * brightness;
   });
 
-  useStopMotionFrame((_, delta, reduced) => {
+  useMotionFrame((_, delta, reduced) => {
     if (stud || reduced) {
       body.current.scale.y = 1;
       return;
     }
+    // The lamp pops upright when the studio lights go off.
     const target = usePortfolioStore.getState().theme === 'dark' ? 1 : 0;
-    const motion = pose.current;
-    if (motion.target !== target) {
-      motion.from = motion.scale;
-      motion.target = target;
-      motion.time = 0;
-    } else {
-      motion.time += delta;
-    }
-    motion.scale = target + snapImpact(motion.time, 0, motion.from - target, 0.24, target * 0.19);
-    body.current.scale.y = 0.68 + motion.scale * 0.32;
+    stepSpring(pose, target, delta, 260, 14);
+    body.current.scale.y = 0.8 + pose.value * 0.2;
   });
 
   return (

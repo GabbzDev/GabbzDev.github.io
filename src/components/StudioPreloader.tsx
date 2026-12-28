@@ -41,8 +41,8 @@ function LoadingOverlay() {
         <LegoBrickIcon variant="yellow" className="studio-preloader-brick studio-preloader-brick--middle" />
         <LegoBrickIcon variant="red" className="studio-preloader-brick studio-preloader-brick--top" />
       </div>
-      <p className="mt-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-ink-secondary">
-        {locale === 'pt' ? 'MONTANDO ESTÚDIO...' : 'BUILDING STUDIO...'}
+      <p className="mt-3 text-sm font-medium text-ink-secondary">
+        {locale === 'pt' ? 'Montando estúdio…' : 'Building studio…'}
       </p>
     </div>
   );

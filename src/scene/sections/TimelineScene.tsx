@@ -1,9 +1,7 @@
-import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useStopMotionFrame } from '../animation/stopMotion';
 import type { ThreeElements } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { MathUtils, Vector2 } from 'three';
+import { MathUtils } from 'three';
 import type { Group, PointLight } from 'three';
 import { EXPERIENCES } from '../../data/experience';
 import type { ExperienceItem } from '../../data/experience';
@@ -11,19 +9,53 @@ import { PROFILE } from '../../data/profile';
 import type { Vec3Tuple } from '../../data/projects';
 import { TRANSLATIONS } from '../../i18n/translations';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
-import { Cylinder, GRAPHITE, LEGO_YELLOW, Part } from '../modules/moduleParts';
+import { AssemblyContext, Build, Snap } from '../kit/Build';
+import { Nudge } from '../kit/Nudge';
+import { C } from '../kit/palette';
+import { moc, PLATE } from '../kit/pieces';
+import { spring, stepSpring, useAssemblyTime, useMotionFrame } from '../motion/motion';
 import { createGreetingTexture, createPlacardTexture } from '../modules/moduleTextures';
 import { RoundBaseplate } from '../modules/RoundBaseplate';
-import { ProceduralBrick } from '../primitives/ProceduralBrick';
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { ProceduralMinifig } from '../primitives/ProceduralMinifig';
-import { ABS_FINISH, PLATE_HEIGHT } from '../primitives/legoMetrics';
 
 export const FAREWELL_FRAME = { center: [0, 1.42, 0] as Vec3Tuple, radius: 3.72 };
 
-const CERAMIC_PROFILE = [
-  [0, 0], [0.14, 0], [0.17, 0.035], [0.19, 0.28], [0.181, 0.31],
-  [0.154, 0.31], [0.145, 0.07], [0, 0.07],
-].map(([radius, height]) => new Vector2(radius, height));
+/** Writing desk in studs; the top surface sits at 14 plates. */
+const DESK = moc((m) => {
+  for (const x of [-5.6, 3.6]) {
+    m.step(1).box(x, 0, -3.2, 2, 1, 6.4, C.black, { studs: false });
+    m.step(2).box(x + 0.4, 1, -2.2, 1.2, 5, 4, C.darkBlue, { studs: false });
+    m.step(3).box(x + 0.4, 6, -2.2, 1.2, 5, 4, C.darkBlue, { studs: false });
+  }
+  m.step(3).box(-4, 6, -2.4, 7.6, 4, 0.6, C.gunmetal, { studs: false });
+  m.step(4).box(-5.7, 11, -3.3, 11.4, 2, 6.6, C.gunmetal, { studs: false });
+  m.step(5);
+  for (let x = -5.7; x < 5.5; x += 3.8) m.tile(x, 13, -3.3, 3.8, 5.6, C.white);
+  m.tile(-5.7, 13, 2.3, 11.4, 1, C.yellow);
+  // Monitor shell.
+  m.step(6).box(-2.6, 14, -2.5, 3, 0.8, 2, C.black, { studs: false }).box(-1.5, 14.8, -2, 0.8, 4, 0.6, C.gunmetal, { studs: false });
+  m.step(7).box(-4.8, 17, -1.6, 7.6, 11.6, 0.6, C.black, { studs: false }).tile(-4.8, 28.6, -1.6, 7.6, 0.7, C.gunmetal);
+  // Keyboard, mouse and mug.
+  m.step(8).box(-3.8, 14, 0.5, 4.8, 0.5, 1.6, C.gunmetal, { studs: false });
+  for (let col = 0; col < 11; col++) {
+    for (let row = 0; row < 3; row++) m.tile(-3.7 + col * 0.42, 14.5, 0.62 + row * 0.48, 0.34, 0.38, C.lightGray, {}, 0.5);
+  }
+  m.box(1.6, 14, 0.9, 0.8, 1, 1.2, C.darkGray, { studs: false });
+  m.step(9).round(3, 14, 0.5, 1.7, 3.6, C.yellow, { studs: false }).round(3.2, 17.6, 0.7, 1.3, 0.2, C.brown, { studs: false });
+  m.ring(4.9, 16, 1.35, 0.9, C.yellow, { radius: 0.024 });
+});
+
+const STAND = moc((m) => {
+  m.box(-4, 0, -1.6, 8, 1, 3.2, C.gunmetal);
+  m.step(1).box(-2.4, 1, -1, 1, 4, 1, C.black, { studs: false }).box(1.4, 1, -1, 1, 4, 1, C.black, { studs: false });
+});
+
+const FRAME = moc((m) => {
+  m.step(2).box(-5.7, -8, -0.5, 11.4, 16, 0.5, C.gunmetal, { studs: false });
+  m.step(3).box(-5.8, -9, -0.3, 11.6, 1.2, 0.8, C.black, { studs: false }).box(-5.8, 7.8, -0.3, 11.6, 1.2, 0.8, C.black);
+  m.box(-5.8, -7.8, -0.3, 0.4, 15.6, 0.8, C.black, { studs: false }).box(5.4, -7.8, -0.3, 0.4, 15.6, 0.8, C.black, { studs: false });
+});
 
 function Desk() {
   const greeting = useMemo(() => createGreetingTexture(PROFILE.brand), []);
@@ -31,40 +63,16 @@ function Desk() {
 
   return (
     <group position={[-0.68, 0, -0.45]} rotation-y={0.16}>
-      {[-0.78, 0.78].map((x) => (
-        <group key={x} position-x={x}>
-          <Part size={[0.31, 0.12, 1.16]} position-y={0.06} color={GRAPHITE} />
-          <Part size={[0.2, 0.88, 0.68]} position-y={0.52} color="#607185" />
-        </group>
-      ))}
-      <Part size={[2.26, 0.18, 1.32]} position-y={1.01} color="#e5e7eb" />
-      <Part size={[2.21, 0.045, 0.045]} position={[0, 0.97, 0.669]} color={LEGO_YELLOW} />
-      <LegoLightFixture variant="desk" position={[0.88, 1.1, -0.44]} scale={0.65} rotation-y={-1.55} power={8} />
-      <group position={[-0.2, 1.1, -0.32]} rotation-y={0.18}>
-        <Part size={[0.58, 0.073, 0.38]} position-y={0.037} color={GRAPHITE} />
-        <Part size={[0.16, 0.42, 0.14]} position-y={0.2} color={GRAPHITE} />
-        <Part size={[1.48, 0.88, 0.14]} position={[0, 0.69, 0.07]} color="#172333" radius={0.055} />
-        <mesh position={[0, 0.7, 0.145]}>
-          <planeGeometry args={[1.34, 1.34 * 9 / 16]} />
+      <Build pieces={DESK} />
+      <Snap step={8} position={[-1 * 0.2, 22.8 * PLATE, -0.195]} drop={0.3}>
+        <mesh>
+          <planeGeometry args={[1.38, 1.38 * 9 / 16]} />
           <meshBasicMaterial map={greeting} toneMapped={false} />
         </mesh>
-      </group>
-      <Part size={[0.98, 0.055, 0.32]} position={[-0.23, 1.128, 0.33]} color={GRAPHITE} />
-      {[0.26, 0.34, 0.42].flatMap((z) => Array.from({ length: 9 }, (_, index) => (
-        <Part key={`${z},${index}`} size={[0.073, 0.025, 0.057]} color="#adb9c8"
-          position={[-0.63 + index * 0.1, 1.16, z]} radius={0.006} />
-      )))}
-      <group position={[0.77, 1.1, 0.27]} rotation-y={0.24}>
-        <mesh castShadow>
-          <latheGeometry args={[CERAMIC_PROFILE, 32]} />
-          <meshPhysicalMaterial color={LEGO_YELLOW} {...ABS_FINISH} />
-        </mesh>
-        <mesh position={[0.186, 0.15, 0]} castShadow>
-          <torusGeometry args={[0.081, 0.026, 10, 20]} />
-          <meshPhysicalMaterial color={LEGO_YELLOW} {...ABS_FINISH} />
-        </mesh>
-        <Cylinder radius={0.153} height={0.02} color="#533321" position-y={0.245} />
-      </group>
+      </Snap>
+      <Snap step={10}>
+        <LegoLightFixture variant="desk" position={[0.92, 14 * PLATE, -0.46]} scale={0.6} rotation-y={-1.55} power={8} />
+      </Snap>
     </group>
   );
 }
@@ -86,13 +94,15 @@ function ContactPlacard() {
 
   return (
     <group position={[-0.87, 0, 1.22]} rotation-y={0.22}>
-      <ProceduralBrick width={2} depth={1} height={0.16} flatTop color={GRAPHITE} imperfections={false} />
+      <Build pieces={STAND} />
       <group position-y={0.71} rotation-x={-0.4}>
-        <Part size={[2.28, 1.275, 0.12]} color={GRAPHITE} imperfections={false} />
-        <mesh position-z={0.064}>
-          <planeGeometry args={[2.1, 2.1 * 9 / 16]} />
-          <meshBasicMaterial map={contact} toneMapped={false} />
-        </mesh>
+        <Build pieces={FRAME} />
+        <Snap step={4} position={[0, 0, 0.012]} drop={0.3}>
+          <mesh>
+            <planeGeometry args={[2.1, 2.1 * 9 / 16]} />
+            <meshBasicMaterial map={contact} toneMapped={false} />
+          </mesh>
+        </Snap>
       </group>
     </group>
   );
@@ -104,52 +114,78 @@ const EMBLEM_POSITIONS: Record<string, Vec3Tuple> = {
   kodland: [2.03, 1.63, -0.51],
 };
 
+/** Display column that carries an emblem; `top` is in plates. */
+function buildPedestal(top: number, accent: string) {
+  return moc((m) => {
+    m.box(-2, 0, -2, 4, 1, 4, C.gunmetal);
+    m.step(1).round(-1, 1, -1, 2, 3, C.darkGray);
+    const segments = Math.floor((top - 6) / 3);
+    for (let index = 0; index < segments; index++) {
+      m.step(2 + Math.floor(index / 2)).round(-0.5, 4 + index * 3, -0.5, 1, 3, index % 2 ? C.pearl : C.lightGray, { studs: false });
+    }
+    m.step(6).round(-0.3, 4 + segments * 3, -0.3, 0.6, top - 4 - segments * 3, C.black, { studs: false });
+    m.step(7).tile(-1.2, top - 0.8, -1, 2.4, 2, accent, {}, 0.8);
+  });
+}
+
+function buildEmblem({ id, accentColor }: ExperienceItem) {
+  return moc((m) => {
+    if (id === 'undb-software-house') {
+      // VR headset: shell, recessed visor, lenses and head strap.
+      m.step(8).box(-2, -2, -0.8, 4, 4, 1.4, accentColor, { studs: false });
+      m.step(9).box(-1.8, -1.5, 0.6, 3.6, 3, 0.35, C.black, { studs: false }).curve(-2, 2, -0.8, 4, 1.2, 1.6, accentColor, 'front');
+      m.step(10).disc(-0.85, 0, 1.05, 1.1, 0.25, C.transBlue, { finish: 'trans' }).disc(0.85, 0, 1.05, 1.1, 0.25, C.transBlue, { finish: 'trans' });
+      m.box(-2.5, -0.8, -1.4, 0.5, 1.8, 1.6, C.gunmetal, { studs: false }).box(2, -0.8, -1.4, 0.5, 1.8, 1.6, C.gunmetal, { studs: false });
+      m.box(-2.5, -0.5, -1.8, 5, 1.2, 0.45, C.black, { studs: false });
+    } else if (id === 'lasete') {
+      // Security shield built from stepped rows with a padlock.
+      m.step(8).box(-2, 0, -0.5, 4, 4, 1, accentColor).box(-1.5, -2, -0.5, 3, 2, 1, accentColor, { studs: false });
+      m.box(-0.8, -3.5, -0.5, 1.6, 1.5, 1, accentColor, { studs: false });
+      m.step(9).box(-1.4, -1.5, 0.5, 2.8, 4.8, 0.25, C.darkBlue, { studs: false });
+      m.step(10).box(-0.75, -0.8, 0.75, 1.5, 2, 0.4, C.gold, { studs: false, finish: 'metal' }).ring(0, 1.6, 0.95, 1, C.lightGray, { finish: 'chrome', radius: 0.024 });
+      m.disc(0, 0.2, 1.2, 0.4, 0.15, C.black);
+    } else {
+      // Game controller: grips, d-pad and face buttons.
+      m.step(8).box(-2.4, -1, -0.6, 4.8, 3, 1.2, accentColor, { studs: false });
+      m.box(-2.9, -2.6, -0.6, 1.6, 3.4, 1.2, accentColor, { studs: false }).box(1.3, -2.6, -0.6, 1.6, 3.4, 1.2, accentColor, { studs: false });
+      m.step(9).curve(-2.6, 2, -0.6, 1.8, 0.8, 1.2, C.gunmetal, 'front').curve(0.8, 2, -0.6, 1.8, 0.8, 1.2, C.gunmetal, 'front');
+      m.step(10).box(-1.85, 0, 0.6, 1.3, 0.9, 0.3, C.black, { studs: false }).box(-1.45, -1, 0.6, 0.5, 2.9, 0.3, C.black, { studs: false });
+      for (const [x, y, color] of [[1.2, 1.4, C.yellow], [1.2, -0.4, C.green], [0.75, 0.5, C.blue], [1.65, 0.5, C.red]] as const) {
+        m.disc(x, y, 0.75, 0.45, 0.3, color);
+      }
+    }
+  });
+}
+
 function JourneyEmblem({ experience, position }: { experience: ExperienceItem; position: Vec3Tuple }) {
   const emblem = useRef<Group>(null);
-  const { id, accentColor } = experience;
-  useStopMotionFrame((sample, _, reduced) => {
-    if (!emblem.current) return;
-    const time = reduced ? 0 : sample * 1.2 + position[0];
-    emblem.current.position.y = position[1] + Math.sin(time) * 0.11;
-    emblem.current.rotation.y = 0.16 + (reduced ? 0 : Math.cos(time * 0.68) * 0.2);
-    emblem.current.rotation.z = Math.sin(time * 0.8) * 0.08;
+  const turn = useRef(spring()).current;
+  const state = useRef({ goal: 0 }).current;
+  const top = Math.round((position[1] - 0.42) / PLATE);
+  const pedestal = useMemo(() => buildPedestal(top, experience.accentColor), [experience.accentColor, top]);
+  const pieces = useMemo(() => buildEmblem(experience), [experience]);
+
+  useMotionFrame((_, delta, reduced) => {
+    if (!emblem.current || reduced) return;
+    stepSpring(turn, state.goal, delta, 70, 10);
+    emblem.current.rotation.y = 0.16 + turn.value;
   });
 
   return (
-    <group ref={emblem} position={position}>
-      {id === 'undb-software-house' && (
-        <>
-          <Part size={[0.76, 0.15, 0.09]} position-z={-0.15} color={GRAPHITE} />
-          <Part size={[0.83, 0.33, 0.31]} color={accentColor} radius={0.1} />
-          <Part size={[0.71, 0.24, 0.09]} position-z={0.15} color="#162e30" radius={0.05} />
-          {[-0.18, 0.18].map((x) => (
-            <Part key={x} size={[0.22, 0.07, 0.025]} position={[x, 0.01, 0.199]} color="#9ff6dd" />
-          ))}
-        </>
-      )}
-      {id === 'lasete' && (
-        <>
-          <Part size={[0.51, 0.39, 0.15]} position-y={0.05} color={accentColor} radius={0.055} />
-          <Part size={[0.32, 0.32, 0.14]} position-y={-0.12} rotation-z={Math.PI / 4} color={accentColor} />
-          <Part size={[0.32, 0.23, 0.07]} position={[0, 0.035, 0.073]} color="#142437" />
-          <Part size={[0.09, 0.026, 0.024]} position={[-0.057, 0.057, 0.117]} rotation-z={-0.65} color="#a7e4ff" />
-          <Part size={[0.09, 0.026, 0.024]} position={[-0.057, 0.012, 0.117]} rotation-z={0.65} color="#a7e4ff" />
-          <Part size={[0.07, 0.022, 0.024]} position={[0.058, 0.007, 0.117]} color="#a7e4ff" />
-        </>
-      )}
-      {id === 'kodland' && (
-        <>
-          <Part size={[0.69, 0.32, 0.17]} color={accentColor} radius={0.09} />
-          {[-1, 1].map((side) => (
-            <Part key={side} size={[0.22, 0.32, 0.17]} position={[side * 0.25, -0.09, 0]}
-              rotation-z={side * 0.23} color={accentColor} radius={0.08} />
-          ))}
-          <Part size={[0.19, 0.06, 0.05]} position={[-0.17, 0.02, 0.098]} color={GRAPHITE} />
-          <Part size={[0.06, 0.19, 0.05]} position={[-0.17, 0.02, 0.098]} color={GRAPHITE} />
-          <Cylinder radius={0.045} height={0.045} position={[0.14, 0.048, 0.098]} rotation-x={Math.PI / 2} color="#1e64c8" />
-          <Cylinder radius={0.045} height={0.045} position={[0.23, -0.035, 0.098]} rotation-x={Math.PI / 2} color="#d92b2b" />
-        </>
-      )}
+    <group position={[position[0], 0, position[2]]}>
+      <Build pieces={pedestal} />
+      {/* Hovering spins the emblem once on its stud. */}
+      <group
+        ref={emblem}
+        position-y={position[1]}
+        rotation-y={0.16}
+        onPointerOver={(event) => {
+          event.stopPropagation();
+          if (Math.abs(state.goal - turn.value) < 0.05) state.goal += Math.PI * 2;
+        }}
+      >
+        <Build pieces={pieces} drop={0.6} />
+      </group>
     </group>
   );
 }
@@ -182,24 +218,39 @@ function MinifigFrontLight() {
   );
 }
 
+const PODIUM = moc((m) => {
+  m.step(1).box(-2.5, 0, -2, 5, 1, 4, C.blue, { studs: false });
+  m.tile(-2.5, 1, -2, 5, 1, C.blue).box(-2.5, 1, -1, 5, 1, 2, C.blue).tile(-2.5, 1, 1, 5, 1, C.white);
+});
+
 export function TimelineScene(props: ThreeElements['group']) {
+  const clock = useAssemblyTime(4);
+  const assembly = useMemo(() => ({ clock, delay: 0.1 }), [clock]);
+
   return (
     <group {...props}>
-      <group position-y={PLATE_HEIGHT * 2 + 0.02}>
-        <RoundBaseplate outerRadius={3.05} upperRadius={2.65} studRadius={2.4}
-          spinSpeed={0} lowerColor="#687483" />
-        <Desk />
-        <ContactPlacard />
-        {[-1, 0, 1].map((x) => (
-          <LegoLightFixture key={x} variant="stud" position={[x, 0, Math.sqrt(2.48 ** 2 - x ** 2)]} />
-        ))}
-        <MinifigFrontLight />
-        <ProceduralBrick width={1} depth={1} height={0.16} flatTop color="#1e64c8" position={[1.1, 0, 0.8]} />
-        <ProceduralMinifig pose="waving" position={[1.1, 0.16, 0.8]} rotation-y={0.24} />
-        {EXPERIENCES.map((experience) => {
-          const position = EMBLEM_POSITIONS[experience.id];
-          return position && <JourneyEmblem key={experience.id} experience={experience} position={position} />;
-        })}
+      <group position-y={PLATE * 8 + 0.02}>
+        <RoundBaseplate outerRadius={3.05} upperRadius={2.65} studRadius={2.4} lowerColor="#687483" />
+        <AssemblyContext.Provider value={assembly}>
+          <Desk />
+          <ContactPlacard />
+          {[-1, 0, 1].map((x) => (
+            <LegoLightFixture key={x} variant="stud" position={[x, 0, Math.sqrt(2.48 ** 2 - x ** 2)]} />
+          ))}
+          <MinifigFrontLight />
+          <group position={[1.1, 0, 0.8]}>
+            <Build pieces={PODIUM} />
+            <Snap step={5} drop={1.2}>
+              <Nudge strength={0.6}>
+                <ProceduralMinifig pose="waving" position-y={2 * PLATE} rotation-y={0.24} />
+              </Nudge>
+            </Snap>
+          </group>
+          {EXPERIENCES.map((experience) => {
+            const position = EMBLEM_POSITIONS[experience.id];
+            return position && <JourneyEmblem key={experience.id} experience={experience} position={position} />;
+          })}
+        </AssemblyContext.Provider>
       </group>
     </group>
   );

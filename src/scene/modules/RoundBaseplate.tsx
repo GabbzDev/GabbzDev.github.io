@@ -1,17 +1,16 @@
-import { useStopMotionFrame } from '../animation/stopMotion';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import {
-  Color, ExtrudeGeometry, LatheGeometry, MathUtils, Matrix4, Path, Shape, Vector2,
-} from 'three';
+import { BoxGeometry, Color, LatheGeometry, Matrix4, Object3D, Vector2 } from 'three';
 import type { Group, InstancedMesh } from 'three';
-import type { PortfolioState } from '../../store/usePortfolioStore';
+import { createMaterial } from '../kit/Build';
+import { C } from '../kit/palette';
+import { PLATE, studGeometry, U } from '../kit/pieces';
+import { spring, stepSpring, useMotionFrame } from '../motion/motion';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
-import { studGeometry } from '../primitives/ProceduralBrick';
-import { ABS_FINISH, PLATE_HEIGHT, STUD_PITCH } from '../primitives/legoMetrics';
 
-const PALETTE = ['#D92B2B', '#F5C518', '#1E64C8', '#1F9D55'];
+const TIER = 4 * PLATE;
+const ACCENTS = [C.red, C.yellow, C.blue, C.green];
 
-function tierGeometry(radius: number, bottom: number, top: number, chamfer = 0.035): LatheGeometry {
+function tierGeometry(radius: number, bottom: number, top: number, chamfer = 0.03) {
   return new LatheGeometry([
     new Vector2(0, bottom),
     new Vector2(radius - chamfer, bottom),
@@ -22,23 +21,23 @@ function tierGeometry(radius: number, bottom: number, top: number, chamfer = 0.0
   ], 96);
 }
 
-function ringGeometry(inner: number, outer: number, height: number) {
-  const shape = new Shape();
-  shape.absarc(0, 0, outer, 0, Math.PI * 2, false);
-  const hole = new Path();
-  hole.absarc(0, 0, inner, 0, Math.PI * 2, true);
-  shape.holes.push(hole);
-  const geometry = new ExtrudeGeometry(shape, {
-    depth: height - 0.02,
-    bevelEnabled: true,
-    bevelSize: 0.01,
-    bevelThickness: 0.01,
-    bevelSegments: 2,
-    curveSegments: 72,
-  });
-  geometry.rotateX(-Math.PI / 2);
-  geometry.translate(0, 0.01, 0);
-  return geometry;
+/** A circle of separate tiles with real gaps between them. */
+function layRing(mesh: InstancedMesh, count: number, radius: number, y: number, color?: (index: number) => string) {
+  const dummy = new Object3D();
+  const tint = new Color();
+  const length = (Math.PI * 2 * radius) / count - 0.018;
+  for (let index = 0; index < count; index++) {
+    const angle = (index / count) * Math.PI * 2;
+    dummy.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+    dummy.rotation.y = -angle + Math.PI / 2;
+    dummy.scale.set(length, 1, 1);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(index, dummy.matrix);
+    if (color) mesh.setColorAt(index, tint.set(color(index)));
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.computeBoundingSphere();
 }
 
 interface RoundBaseplateProps {
@@ -46,104 +45,102 @@ interface RoundBaseplateProps {
   outerRadius: number;
   /** Radius of the upper (light) tier. */
   upperRadius: number;
-  /** Studs are generated on the 0.8 grid while they stay inside this radius. */
+  /** Studs are generated while they stay inside this radius. */
   studRadius: number;
-  /** Return true to hold the automatic ring rotation (e.g. while a block is focused). */
-  pauseWhen?: (state: PortfolioState) => boolean;
-  spinSpeed?: number;
+  /** Turn the accent ring one notch every time the selected project changes. */
+  notchOnSelect?: boolean;
   upperColor?: string;
   lowerColor?: string;
 }
 
-/** Stepped circular baseplate. The top face of the upper tier sits at local y = 0. */
+/** Stepped circular base: studded field, inlaid tile ring and an indexed accent ring. */
 export function RoundBaseplate({
-  outerRadius, upperRadius, studRadius, pauseWhen, spinSpeed = 0.14,
-  upperColor = '#d1d5db', lowerColor = '#4b5563',
+  outerRadius, upperRadius, studRadius, notchOnSelect = false,
+  upperColor = '#c3c8cf', lowerColor = C.darkGray,
 }: RoundBaseplateProps) {
   const studs = useRef<InstancedMesh>(null);
-  const ringStuds = useRef<InstancedMesh>(null);
+  const inlay = useRef<InstancedMesh>(null);
+  const lip = useRef<InstancedMesh>(null);
+  const accents = useRef<InstancedMesh>(null);
   const ring = useRef<Group>(null);
-  const speed = useRef(0);
+  const turn = useRef(spring()).current;
+  const notch = useRef({ selected: null as string | null, goal: 0 }).current;
 
-  const geometries = useMemo(() => ({
-    upper: tierGeometry(upperRadius, -PLATE_HEIGHT, 0),
-    lower: tierGeometry(outerRadius, -PLATE_HEIGHT * 2, -PLATE_HEIGHT),
-    ring: ringGeometry(upperRadius + 0.12, outerRadius - 0.12, 0.1),
-  }), [outerRadius, upperRadius]);
+  const inlayRadius = studRadius - 0.5;
+  const ringRadius = (upperRadius + outerRadius) / 2;
+  const ringWidth = outerRadius - upperRadius - 0.14;
+  const accentCount = Math.round((Math.PI * 2 * ringRadius) / 0.5);
+  const inlayCount = Math.round((Math.PI * 2 * inlayRadius) / 0.42);
+  const lipCount = Math.round((Math.PI * 2 * upperRadius) / 0.6);
 
-  const gridPositions = useMemo(() => {
-    const limit = Math.ceil(studRadius / STUD_PITCH);
-    const points: [number, number][] = [];
-    for (let x = -limit; x <= limit; x++) {
-      for (let z = -limit; z <= limit; z++) {
-        if (Math.hypot(x * STUD_PITCH, z * STUD_PITCH) <= studRadius) points.push([x * STUD_PITCH, z * STUD_PITCH]);
+  const points = useMemo(() => {
+    const limit = Math.ceil(studRadius / U);
+    const found: [number, number][] = [];
+    for (let x = -limit; x < limit; x++) {
+      for (let z = -limit; z < limit; z++) {
+        const px = (x + 0.5) * U;
+        const pz = (z + 0.5) * U;
+        const distance = Math.hypot(px, pz);
+        if (distance <= studRadius && Math.abs(distance - inlayRadius) > 0.27) found.push([px, pz]);
       }
     }
-    return points;
-  }, [studRadius]);
+    return found;
+  }, [inlayRadius, studRadius]);
 
-  const ringRadius = (upperRadius + outerRadius) / 2;
-  const ringCount = Math.round((Math.PI * 2 * ringRadius) / 0.62);
+  const assets = useMemo(() => ({
+    upper: tierGeometry(upperRadius, -TIER, 0),
+    lower: tierGeometry(outerRadius, -TIER * 2, -TIER),
+    inlayTile: new BoxGeometry(1, 0.03, 0.4),
+    lipTile: new BoxGeometry(1, 0.05, 0.14),
+    accentTile: new BoxGeometry(1, 0.08, ringWidth),
+    deck: createMaterial(upperColor, 'abs'),
+    plinth: createMaterial(lowerColor, 'abs'),
+    inlayMaterial: createMaterial('#ffffff', 'abs'),
+    lipMaterial: createMaterial(C.gunmetal, 'abs'),
+    accentMaterial: createMaterial('#ffffff', 'abs'),
+  }), [lowerColor, outerRadius, ringWidth, upperColor, upperRadius]);
 
-  useEffect(() => () => {
-    geometries.upper.dispose();
-    geometries.lower.dispose();
-    geometries.ring.dispose();
-  }, [geometries]);
+  useEffect(() => () => Object.values(assets).forEach((asset) => asset.dispose()), [assets]);
 
   useLayoutEffect(() => {
     const matrix = new Matrix4();
-    gridPositions.forEach(([x, z], index) => {
-      studs.current?.setMatrixAt(index, matrix.makeTranslation(x, 0, z));
-    });
-    if (studs.current) {
-      studs.current.instanceMatrix.needsUpdate = true;
-      studs.current.computeBoundingSphere();
+    const mesh = studs.current;
+    if (mesh) {
+      points.forEach(([x, z], index) => mesh.setMatrixAt(index, matrix.makeTranslation(x, 0, z)));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
     }
+    if (inlay.current) {
+      layRing(inlay.current, inlayCount, inlayRadius, -0.003,
+        (index) => (index % (inlayCount / 4 | 0) === 0 ? C.yellow : index % 2 ? '#dfe3e8' : '#d2d7de'));
+    }
+    if (lip.current) layRing(lip.current, lipCount, upperRadius - 0.1, 0.025);
+    if (accents.current) {
+      layRing(accents.current, accentCount, ringRadius, 0.04,
+        (index) => (index % 3 === 0 ? ACCENTS[(index / 3) % ACCENTS.length] : C.lightGray));
+    }
+  }, [accentCount, inlayCount, inlayRadius, lipCount, points, ringRadius, upperRadius]);
 
-    const color = new Color();
-    const scale = new Matrix4();
-    for (let index = 0; index < ringCount; index++) {
-      const angle = (index / ringCount) * Math.PI * 2;
-      matrix.makeTranslation(Math.cos(angle) * ringRadius, 0.1, Math.sin(angle) * ringRadius);
-      matrix.multiply(scale.makeScale(0.6, 0.6, 0.6));
-      ringStuds.current?.setMatrixAt(index, matrix);
-      ringStuds.current?.setColorAt(index, color.set(PALETTE[index % PALETTE.length]));
+  useMotionFrame((_, delta, reduced) => {
+    if (!notchOnSelect || !ring.current || reduced) return;
+    const selected = usePortfolioStore.getState().selectedProjectId;
+    if (selected !== notch.selected) {
+      notch.selected = selected;
+      notch.goal += (Math.PI * 2 * 3) / accentCount;
     }
-    if (ringStuds.current) {
-      ringStuds.current.instanceMatrix.needsUpdate = true;
-      if (ringStuds.current.instanceColor) ringStuds.current.instanceColor.needsUpdate = true;
-      ringStuds.current.computeBoundingSphere();
-    }
-  }, [gridPositions, ringCount, ringRadius]);
-
-  useStopMotionFrame((_, delta, reduced) => {
-    if (!ring.current || reduced || spinSpeed === 0) return;
-    const state = usePortfolioStore.getState();
-    const paused = pauseWhen ? pauseWhen(state) : false;
-    const elapsed = Math.min(delta, 0.25);
-    speed.current = MathUtils.damp(speed.current, paused ? 0 : spinSpeed, 3.2, elapsed);
-    ring.current.rotation.y += speed.current * elapsed;
+    stepSpring(turn, notch.goal, delta, 120, 12);
+    ring.current.rotation.y = turn.value;
   });
 
   return (
     <group>
-      <mesh geometry={geometries.lower} castShadow receiveShadow>
-        <meshPhysicalMaterial color={lowerColor} {...ABS_FINISH} />
-      </mesh>
-      <mesh geometry={geometries.upper} castShadow receiveShadow>
-        <meshPhysicalMaterial color={upperColor} {...ABS_FINISH} />
-      </mesh>
-      <instancedMesh ref={studs} args={[studGeometry, undefined, gridPositions.length]} castShadow receiveShadow>
-        <meshPhysicalMaterial color={upperColor} {...ABS_FINISH} />
-      </instancedMesh>
-      <group ref={ring} position-y={-PLATE_HEIGHT}>
-        <mesh geometry={geometries.ring} castShadow receiveShadow>
-          <meshPhysicalMaterial color="#9ca3af" {...ABS_FINISH} />
-        </mesh>
-        <instancedMesh ref={ringStuds} args={[studGeometry, undefined, ringCount]} castShadow receiveShadow>
-          <meshPhysicalMaterial color="#ffffff" {...ABS_FINISH} />
-        </instancedMesh>
+      <mesh geometry={assets.lower} material={assets.plinth} castShadow receiveShadow />
+      <mesh geometry={assets.upper} material={assets.deck} castShadow receiveShadow />
+      <instancedMesh ref={studs} args={[studGeometry(), assets.deck, points.length]} receiveShadow />
+      <instancedMesh ref={inlay} args={[assets.inlayTile, assets.inlayMaterial, inlayCount]} receiveShadow />
+      <instancedMesh ref={lip} args={[assets.lipTile, assets.lipMaterial, lipCount]} receiveShadow />
+      <group ref={ring} position-y={-TIER}>
+        <instancedMesh ref={accents} args={[assets.accentTile, assets.accentMaterial, accentCount]} castShadow receiveShadow />
       </group>
     </group>
   );

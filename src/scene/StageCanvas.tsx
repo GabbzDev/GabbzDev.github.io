@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { useTranslations } from '../i18n/useTranslations';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import type { PortfolioStep } from '../store/usePortfolioStore';
-import { AnimationStepContext, stepTime } from './animation/stopMotion';
+import { AnimationStepContext, shadowActivity } from './motion/motion';
 import { CameraRig, INITIAL_CAMERA_POSITION } from './CameraRig';
 import { getAbsImperfectionMaps } from './primitives/absImperfections';
 import { HeroScene } from './sections/HeroScene';
@@ -268,7 +268,9 @@ function StudioLights() {
 
   useFrame(({ clock, gl, scene }, delta) => {
     const { activeStep, theme } = usePortfolioStore.getState();
-    const shadowTime = stepTime(clock.elapsedTime);
+    // Every frame while something is assembling or snapping; 12 Hz for idle micro-motion.
+    const shadowTime = performance.now() < shadowActivity.until
+      ? clock.elapsedTime : Math.floor(clock.elapsedTime * 12) / 12;
     const shadow = lastShadow.current;
     if (shadow.time !== shadowTime || shadow.step !== activeStep) {
       gl.shadowMap.needsUpdate = true;

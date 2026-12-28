@@ -1,360 +1,273 @@
-import { LegoLightFixture } from '../primitives/LegoLightFixture';
-import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { ExtrudeGeometry, MathUtils, Matrix4, Shape, Vector2 } from 'three';
-import type { Group, InstancedMesh, MeshBasicMaterial, Texture } from 'three';
+import { MathUtils } from 'three';
+import type { Group, Mesh, MeshBasicMaterial, Texture } from 'three';
 import type { Vec3Tuple } from '../../data/projects';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+import { AssemblyContext, Build, Snap } from '../kit/Build';
+import { Nudge } from '../kit/Nudge';
+import { C } from '../kit/palette';
+import { moc, PLATE } from '../kit/pieces';
+import {
+  spring, stepDelay, stepSpring, useAssemblyTime, useMotionFrame,
+} from '../motion/motion';
+import type { AssemblyClock } from '../motion/motion';
 import { HERO_DESK_MODEL_PATH } from '../models/registry';
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { LegoModelSlot } from '../primitives/LegoModelSlot';
-import { ProceduralBrick, studGeometry } from '../primitives/ProceduralBrick';
 import { ProceduralMinifig } from '../primitives/ProceduralMinifig';
-import { useStopMotionFrame } from '../animation/stopMotion';
-import { ABS_FINISH, BRICK_HEIGHT, PLATE_HEIGHT, SEAM_GAP, STUD_HEIGHT } from '../primitives/legoMetrics';
 import { createTerminalTexture, createViewportTexture } from '../primitives/screenTextures';
-import { snapOffset, useAssemblyTime } from './assemblyMotion';
 
-const WOOD = '#dcb082';
-const WOOD_LIGHT = '#edcda1';
-const DRAWER = '#c69a6f';
-const CHARCOAL = '#242b36';
-const GRAPHITE = '#414957';
-const DESK_Y = BRICK_HEIGHT + PLATE_HEIGHT * 2;
-const SURFACE_Y = DESK_Y + PLATE_HEIGHT;
+const WOOD = '#cf9f6b';
+const WOOD_LIGHT = '#e9c795';
+const WOOD_DARK = '#9b6f47';
+const SURFACE_Y = 24 * PLATE;
 const SEAT_Y = 1.31;
 const CHAIR_X = -1.92;
 const CHAIR_Z = 1.42;
 const CHAIR_ANGLE = 2.68;
 
-const WOOD_GROOVE = '#a8835a';
-
-// LEGO "cheese slope" mouse: low at the front (-z), high at the palm (+z).
-const MOUSE_GEOMETRY = (() => {
-  const profile = new Shape();
-  profile.moveTo(-0.24, 0);
-  profile.lineTo(0.24, 0);
-  profile.lineTo(0.24, 0.04);
-  profile.quadraticCurveTo(-0.02, 0.16, -0.24, 0.12);
-  profile.lineTo(-0.24, 0);
-  const geometry = new ExtrudeGeometry(profile, {
-    depth: 0.3, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.014, bevelSegments: 2, curveSegments: 12,
-  });
-  geometry.translate(0, 0.014, -0.15);
-  geometry.rotateY(Math.PI / 2);
-  return geometry;
-})();
-
-const FLOATERS: { center: Vec3Tuple; color: string; width: number; depth: number; height: number }[] = [
-  { center: [-4.62, 3.43, -0.65], color: '#f5c518', width: 2, depth: 1, height: PLATE_HEIGHT },
-  { center: [-2.4, 4.43, -3.34], color: '#1e64c8', width: 1, depth: 1, height: BRICK_HEIGHT },
-  { center: [0.15, 4.74, -3.35], color: '#d92b2b', width: 2, depth: 1, height: PLATE_HEIGHT },
-  { center: [2.72, 4.77, -3.42], color: '#1f9d55', width: 2, depth: 1, height: BRICK_HEIGHT },
-  { center: [4.5, 2.33, -0.52], color: '#f5c518', width: 1, depth: 1, height: PLATE_HEIGHT },
-  { center: [4.05, 1.24, 2.18], color: '#1e64c8', width: 2, depth: 1, height: PLATE_HEIGHT },
-  { center: [2.03, 0.93, 2.24], color: '#d92b2b', width: 1, depth: 1, height: PLATE_HEIGHT },
-  { center: [-4.48, 1.24, 1.88], color: '#1f9d55', width: 1, depth: 2, height: PLATE_HEIGHT },
-  { center: [-4.13, 1.4, -0.07], color: '#d92b2b', width: 1, depth: 1, height: PLATE_HEIGHT },
-];
-
-function AssemblyPart({
-  at, spread, delay, drop, clock, children,
-}: {
-  at: Vec3Tuple;
-  spread: Vec3Tuple;
-  delay: number;
-  drop: number;
-  clock: ReturnType<typeof useAssemblyTime>;
-  children: ReactNode;
-}) {
-  const group = useRef<Group>(null);
-  const separation = useRef(0);
-  useStopMotionFrame((_, delta, reduced) => {
-    if (!group.current) return;
-    const target = usePortfolioStore.getState().isExploded ? 1 : 0;
-    const next = reduced ? target : MathUtils.damp(separation.current, target, 9, delta);
-    separation.current = Math.abs(next - target) < 0.002 ? target : next;
-    const distance = separation.current;
-    group.current.position.set(
-      at[0] + spread[0] * distance,
-      at[1] + spread[1] * distance + snapOffset(clock.current, delay, drop, 0.37, 0.15),
-      at[2] + spread[2] * distance,
-    );
-  });
-
-  return <group ref={group} position={at}>{children}</group>;
-}
-
-/** Drawer front: a plate under a tile with a visible seam, plus a 1x2 plate with a bar handle. */
-function DrawerFace({ height }: { height: number }) {
-  const total = height - 0.105;
-  const gap = 0.02;
-  const part = (total - gap) / 2;
-  const bottom = height / 2 - total / 2;
-  const handleY = height / 2;
-  return (
-    <>
-      <RoundedBox args={[2.23, part, 0.1]} position={[0, bottom + part / 2, 1.61]} radius={0.028} castShadow receiveShadow>
-        <meshPhysicalMaterial color={WOOD_LIGHT} {...ABS_FINISH} />
-      </RoundedBox>
-      <RoundedBox args={[2.23, part, 0.1]} position={[0, bottom + part * 1.5 + gap, 1.61]} radius={0.028} castShadow receiveShadow>
-        <meshPhysicalMaterial color={WOOD_LIGHT} {...ABS_FINISH} />
-      </RoundedBox>
-      <mesh position={[0, bottom + part + gap / 2, 1.604]}>
-        <boxGeometry args={[2.2, gap, 0.09]} />
-        <meshStandardMaterial color={WOOD_GROOVE} roughness={0.7} />
-      </mesh>
-      <RoundedBox args={[0.62, 0.07, 0.1]} position={[0, handleY, 1.71]} radius={0.024} castShadow>
-        <meshPhysicalMaterial color="#655144" {...ABS_FINISH} />
-      </RoundedBox>
-      {[-0.2, 0.2].map((x) => (
-        <RoundedBox key={x} args={[0.05, 0.05, 0.08]} position={[x, handleY, 1.79]} radius={0.015} castShadow>
-          <meshPhysicalMaterial color="#655144" {...ABS_FINISH} />
-        </RoundedBox>
-      ))}
-      <mesh position={[0, handleY, 1.84]} rotation-z={Math.PI / 2} castShadow>
-        <cylinderGeometry args={[0.032, 0.032, 0.5, 14]} />
-        <meshPhysicalMaterial color="#8b7360" {...ABS_FINISH} />
-      </mesh>
-    </>
-  );
-}
-
-function DeskSupports() {
-  return (
-    <>
-      <ProceduralBrick position={[-2.4, 0, -0.43]} width={1} depth={4} height={PLATE_HEIGHT} color={DRAWER} />
-      {[-1.63, 0.77].map((z) => (
-        <group key={z} position={[-2.4, 0, z]}>
-          <ProceduralBrick width={1} depth={1} position-y={PLATE_HEIGHT} color={WOOD} />
-          <ProceduralBrick width={1} depth={1} position-y={PLATE_HEIGHT + BRICK_HEIGHT} height={PLATE_HEIGHT} color={WOOD} />
-        </group>
-      ))}
-      {[0, 1, 2].map((index) => {
-        const height = DESK_Y / 3;
-        return (
-          <group key={index} position={[2, index * height, -0.43]}>
-            <ProceduralBrick width={3} depth={4} height={height} color={WOOD} />
-            <DrawerFace height={height} />
-          </group>
-        );
-      })}
-    </>
-  );
-}
-
-function SwivelChair() {
-  const swivel = useRef<Group>(null);
-  useStopMotionFrame((time, _, reduced) => {
-    if (swivel.current) swivel.current.rotation.y = reduced ? 0 : Math.sin(time * 1.25) * 0.025;
-  });
-
-  return (
-    <group rotation-y={CHAIR_ANGLE}>
-      {Array.from({ length: 5 }, (_, index) => (
-        <group key={index} rotation-y={index * Math.PI * 2 / 5}>
-          <RoundedBox args={[0.17, 0.11, 0.65]} position={[0, 0.23, 0.31]} radius={0.04} castShadow>
-            <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-          </RoundedBox>
-          {[0.25, 0.5].map((z) => (
-            <mesh key={z} geometry={studGeometry} position={[0, 0.285, z]} scale={0.42} castShadow>
-              <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-            </mesh>
-          ))}
-          {[-0.105, 0.105].map((x) => (
-            <RoundedBox key={x} args={[0.035, 0.16, 0.1]} position={[x, 0.21, 0.62]} radius={0.012} castShadow>
-              <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-            </RoundedBox>
-          ))}
-          <mesh position={[0, 0.13, 0.62]} rotation-z={Math.PI / 2} castShadow>
-            <cylinderGeometry args={[0.13, 0.13, 0.17, 16]} />
-            <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position-y={0.7} castShadow>
-        <cylinderGeometry args={[0.15, 0.19, 0.94, 20]} />
-        <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-      </mesh>
-      <mesh position-y={1.055} castShadow>
-        <cylinderGeometry args={[0.35, 0.35, 0.07, 28]} />
-        <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-      </mesh>
-      <group ref={swivel}>
-        {/* Top half of the 2x2 round turntable */}
-        <mesh position-y={1.1} castShadow>
-          <cylinderGeometry args={[0.3, 0.3, 0.05, 24]} />
-          <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-        </mesh>
-        {/* Seat: tile over plate with a visible seam */}
-        <RoundedBox args={[1.1, 0.1, 1.02]} position-y={SEAT_Y - 0.05} radius={0.04} castShadow receiveShadow>
-          <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-        </RoundedBox>
-        <RoundedBox args={[1.07, 0.09, 0.99]} position-y={SEAT_Y - 0.155} radius={0.035} castShadow receiveShadow>
-          <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-        </RoundedBox>
-        {[-1, 1].map((side) => (
-          <group key={side} position={[side * 0.585, SEAT_Y - 0.15, 0.05]}>
-            <RoundedBox args={[0.07, 0.12, 0.26]} radius={0.02} castShadow>
-              <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-            </RoundedBox>
-            <mesh position-x={side * 0.045} rotation-z={Math.PI / 2}>
-              <torusGeometry args={[0.045, 0.016, 8, 16]} />
-              <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-            </mesh>
-          </group>
-        ))}
-        <RoundedBox args={[0.21, 0.67, 0.17]} position={[0, 1.49, -0.47]} radius={0.045} castShadow>
-          <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-        </RoundedBox>
-        {/* Hinge clip joining the support post to the backrest */}
-        <mesh position={[0, 1.6, -0.545]} rotation-z={Math.PI / 2} castShadow>
-          <cylinderGeometry args={[0.055, 0.055, 0.36, 14]} />
-          <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-        </mesh>
-        <group position={[0, 1.88, -0.49]} rotation-x={-0.13}>
-          <RoundedBox args={[1.05, 0.83, 0.21]} radius={0.09} castShadow receiveShadow>
-            <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-          </RoundedBox>
-          {[-0.34, 0, 0.34].map((x) => (
-            <mesh key={x} geometry={studGeometry} position={[x, 0.405, 0]} scale={0.36} castShadow>
-              <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-            </mesh>
-          ))}
-        </group>
-      </group>
-    </group>
-  );
-}
-
-function Monitor({ image, yaw }: { image: Texture; yaw: number }) {
-  const display = useRef<MeshBasicMaterial>(null!);
-  useFrame((_, delta) => {
-    const brightness = usePortfolioStore.getState().theme === 'dark' ? 1.24 : 1;
-    display.current.color.setScalar(MathUtils.damp(display.current.color.r, brightness, 10, delta));
-  });
-  return (
-    <group rotation-y={yaw}>
-      <ProceduralBrick width={1} depth={1} height={0.13} color={CHARCOAL} flatTop />
-      <RoundedBox args={[0.18, 0.67, 0.17]} position={[0, 0.45, -0.06]} rotation-x={-0.15} radius={0.044} castShadow>
-        <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-      </RoundedBox>
-      <mesh position={[0, 0.71, 0]} rotation-z={Math.PI / 2} castShadow>
-        <cylinderGeometry args={[0.12, 0.12, 0.4, 20]} />
-        <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-      </mesh>
-      <group position={[0, 0.89, 0.13]} rotation-x={-0.085}>
-        <RoundedBox args={[2.24, 1.34, 0.19]} radius={0.055} castShadow receiveShadow>
-          <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-        </RoundedBox>
-        <RoundedBox args={[0.38, 0.28, 0.06]} position={[0, -0.1, -0.12]} radius={0.02} castShadow>
-          <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-        </RoundedBox>
-        {[-0.55, 0.55].map((x) => (
-          <mesh key={x} geometry={studGeometry} position={[x, 0.38, -0.095]} rotation-x={-Math.PI / 2} scale={0.4}>
-            <meshPhysicalMaterial color={GRAPHITE} {...ABS_FINISH} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.018, 0.098]}>
-          <planeGeometry args={[2.1, 2.1 * 9 / 16]} />
-          <meshBasicMaterial ref={display} map={image} toneMapped={false} />
-        </mesh>
-        <mesh position={[0.98, -0.622, 0.099]}>
-          <circleGeometry args={[0.018, 14]} />
-          <meshBasicMaterial color="#82f8bc" toneMapped={false} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
-function Keyboard() {
-  const keys = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = keys.current;
-    if (!mesh) return;
-    const transform = new Matrix4();
-    for (let row = 0; row < 3; row++) {
-      for (let key = 0; key < 11; key++) {
-        transform.makeTranslation((key - 5) * 0.131, 0.108, (row - 1) * 0.137 - 0.063);
-        mesh.setMatrixAt(row * 11 + key, transform);
-      }
+/** Desk in studs: two slim legs, a three-drawer pedestal and a tiled top (depth is centred). */
+const DESK = moc((m) => {
+  // Left frame.
+  m.step(0).box(-15, 0, -8, 3, 1, 16, C.gunmetal);
+  for (const z of [-7, 5]) {
+    m.step(1).box(-14.5, 1, z, 2, 9, 2, C.darkGray, { studs: false });
+    m.step(2).box(-14.5, 10, z, 2, 10, 2, C.darkGray, { studs: false });
+  }
+  m.step(2).box(-14, 9, -5, 1, 1.5, 10, C.gunmetal, { studs: false });
+  // Pedestal: plinth, carcass recessed behind proud drawer fronts.
+  m.step(0).box(4.5, 0, -7.5, 11, 2, 15, C.black, { studs: false });
+  for (let drawer = 0; drawer < 3; drawer++) {
+    const y = 2 + drawer * 6;
+    const course = m.step(1 + drawer);
+    course.box(4, y, -8, 12, 6, 2, WOOD, { studs: false });
+    course.box(4, y, -6, 2, 6, 12, WOOD, { studs: false }).box(14, y, -6, 2, 6, 12, WOOD, { studs: false });
+    course.box(6, y, -6, 8, 6, 12, WOOD_DARK, { studs: false }).box(6, y, 6, 8, 6, 1, C.black, { studs: false });
+    const front = m.step(2 + drawer);
+    front.box(4.2, y + 0.3, 6.6, 5.8, 4, 1.6, WOOD_LIGHT, { studs: false }).box(10, y + 0.3, 6.6, 5.8, 4, 1.6, WOOD_LIGHT, { studs: false });
+    front.tile(4.2, y + 4.3, 6.6, 11.6, 1.6, WOOD, {}, 1.4);
+    for (const x of [8.2, 11.4]) front.box(x, y + 2, 8.1, 0.4, 0.8, 0.5, C.pearl, { finish: 'metal', studs: false });
+    front.bar([8.2, y + 2.4, 8.75], [11.8, y + 2.4, 8.75], C.pearl, { finish: 'chrome', radius: 0.028 });
+  }
+  // Worktop: sub-plate, dark edge band, then plank tiles laid in a running bond.
+  m.step(5).box(-16, 20, -8, 32, 2, 16, WOOD_DARK, { studs: false });
+  m.step(6);
+  for (let row = 0; row < 6; row++) {
+    const z = -8 + row * 2.5;
+    const offset = row % 2 ? 3 : 0;
+    for (let x = -16 - offset; x < 16; x += 8) {
+      const from = Math.max(-16, x);
+      const length = Math.min(16, x + 8) - from;
+      if (length > 0) m.tile(from, 22, z, length, row === 5 ? 1 : 2.5, (row + x) % 3 ? WOOD_LIGHT : '#e2bd89', {}, 2);
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, []);
+  }
+  m.step(7).tile(-16, 22, 5.5, 32, 2.5, WOOD_LIGHT, {}, 2);
+  // Back shelf lip with studs, plus a cable grommet.
+  m.step(7).box(-16, 24, -8, 4, 1, 1, WOOD).box(12, 24, -8, 4, 1, 1, WOOD);
+  m.round(-1, 24, -7.6, 2, 0.4, C.black, { studs: false });
+});
 
-  return (
-    <>
-      <ProceduralBrick width={2} depth={1} height={0.11} color={CHARCOAL} flatTop />
-      <instancedMesh ref={keys} args={[undefined, undefined, 33]} castShadow>
-        <boxGeometry args={[0.103, 0.027, 0.104]} />
-        <meshPhysicalMaterial color="#a8b1be" {...ABS_FINISH} />
-      </instancedMesh>
-      <RoundedBox args={[0.62, 0.032, 0.102]} position={[0, 0.11, 0.2]} radius={0.014} castShadow>
-        <meshPhysicalMaterial color="#a8b1be" {...ABS_FINISH} />
-      </RoundedBox>
-    </>
-  );
-}
+const MONITOR = moc((m) => {
+  m.step(0).box(-2.5, 0, -1.6, 5, 1, 3, C.black, { studs: false });
+  m.tile(-2.5, 1, -1.6, 5, 0.8, C.gunmetal, {}, 0.5).box(-0.6, 1, -0.9, 1.2, 8, 0.9, C.gunmetal, { studs: false });
+  m.step(1).box(-1.2, 6, -0.2, 2.4, 6, 0.9, C.darkGray, { studs: false });
+  m.step(2).box(-5.6, 2.8, 0.5, 11.2, 17, 0.5, C.black, { studs: false });
+  m.grille(-3, 19.8, 0.3, 6, 0.7, C.gunmetal);
+  m.step(3).box(-5.6, 2.8, 1, 11.2, 1.8, 0.45, C.gunmetal, { studs: false }).box(-5.6, 18.8, 1, 11.2, 1, 0.45, C.gunmetal, { studs: false });
+  m.box(-5.6, 4.6, 1, 0.3, 14.2, 0.45, C.gunmetal, { studs: false }).box(5.3, 4.6, 1, 0.3, 14.2, 0.45, C.gunmetal, { studs: false });
+  m.box(4.4, 3.4, 1.45, 0.3, 0.6, 0.12, C.transGreen, { finish: 'glow', studs: false });
+});
 
-const MUG_PROFILE = [
-  [0, 0.005], [0.171, 0.005], [0.193, 0.024], [0.204, 0.075],
-  [0.213, 0.361], [0.209, 0.377], [0.182, 0.38], [0.171, 0.368],
-  [0.167, 0.09], [0.149, 0.064], [0, 0.064],
-].map(([radius, y]) => new Vector2(radius, y));
+const KEYBOARD = moc((m) => {
+  m.step(0).box(-4.2, 0, -1.8, 8.4, 1, 3.6, C.gunmetal, { studs: false });
+  m.step(1);
+  const rows = [12, 11, 10];
+  rows.forEach((count, row) => {
+    const width = 7.6 / count;
+    for (let key = 0; key < count; key++) {
+      const accent = (row === 0 && key === 0) || (row === 1 && key === count - 1);
+      m.tile(-3.8 + key * width, 1, -1.55 + row * 0.75, width - 0.06, 0.68,
+        accent ? C.yellow : key === 0 || key === count - 1 ? C.gray : '#d5d9df', {}, 0.7);
+    }
+  });
+  m.tile(-3.8, 1, 0.75, 1.6, 0.7, C.gray, {}, 0.7).tile(-2.1, 1, 0.75, 4.2, 0.7, '#d5d9df', {}, 0.7).tile(2.2, 1, 0.75, 1.6, 0.7, C.red, {}, 0.7);
+});
 
-function Mug() {
-  return (
-    <>
-      <mesh castShadow receiveShadow>
-        <latheGeometry args={[MUG_PROFILE, 32]} />
-        <meshPhysicalMaterial color="#f5c518" {...ABS_FINISH} />
-      </mesh>
-      <mesh position={[0.215, 0.207, 0]} scale={[1, 1.1, 1]} castShadow>
-        <torusGeometry args={[0.102, 0.036, 12, 24]} />
-        <meshPhysicalMaterial color="#f5c518" {...ABS_FINISH} />
-      </mesh>
-      <mesh position-y={0.309} rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[0.172, 32]} />
-        <meshPhysicalMaterial color="#593724" {...ABS_FINISH} />
-      </mesh>
-    </>
-  );
-}
+const MOUSE = moc((m) => {
+  m.step(0).box(-0.8, 0, -1.2, 1.6, 0.6, 2.4, C.black, { studs: false });
+  m.step(1).curve(-0.8, 0.6, -0.1, 1.6, 1.6, 1.3, C.gunmetal, 'back').curve(-0.8, 0.6, -1.2, 1.6, 1.2, 1.1, C.darkGray, 'front');
+  m.disc(0, 2, -0.15, 0.4, 0.3, C.yellow);
+});
+
+const MUG = moc((m) => {
+  m.step(0).round(-1.1, 0, -1.1, 2.2, 1, C.white, { studs: false });
+  m.step(1).round(-1, 1, -1, 2, 3, C.yellow, { studs: false }).ring(1.25, 2.6, 0, 1.1, C.yellow, { radius: 0.03 });
+  m.step(2).round(-1.05, 4, -1.05, 2.1, 0.6, C.yellow, { studs: false }).round(-0.75, 4.55, -0.75, 1.5, 0.15, C.brown, { studs: false });
+});
+
+const CHAIR_BASE = moc((m) => {
+  for (let index = 0; index < 5; index++) {
+    const angle = (index / 5) * Math.PI * 2;
+    const x = Math.sin(angle) * 3;
+    const z = Math.cos(angle) * 3;
+    m.step(0).bar([0, 3, 0], [x, 2.2, z], C.gunmetal, { radius: 0.05 });
+    m.round(x - 0.5, 0, z - 0.5, 1, 1.6, C.black, { studs: false }).box(x - 0.35, 1.6, z - 0.35, 0.7, 0.8, 0.7, C.pearl, { finish: 'metal' });
+  }
+  m.step(1).round(-0.9, 2.5, -0.9, 1.8, 2, C.gunmetal, { studs: false });
+  m.round(-0.5, 4.5, -0.5, 1, 7, C.pearl, { finish: 'chrome', studs: false });
+  m.step(2).round(-1.6, 11.5, -1.6, 3.2, 1, C.black, { studs: false });
+});
+
+/** Seat and backrest; its top cushion lands at the minifig's hip height (16.4 plates). */
+const CHAIR_SEAT = moc((m) => {
+  m.step(3).box(-2.7, 12.5, -2.5, 5.4, 1.4, 5, C.gunmetal, { studs: false });
+  m.step(4).tile(-2.7, 13.9, -2.5, 2.7, 5, C.red, {}, 2.4).tile(0, 13.9, -2.5, 2.7, 5, C.red, {}, 2.4);
+  m.step(5);
+  for (const x of [-3.2, 2.7]) {
+    m.box(x, 13, -0.6, 0.5, 5.5, 0.7, C.black, { studs: false }).tile(x - 0.1, 18.5, -1.4, 0.7, 2.8, C.gunmetal, {}, 1);
+  }
+  m.step(5).box(-0.6, 13, -3.2, 1.2, 9, 0.7, C.black, { studs: false });
+  m.step(6).box(-2.5, 19, -3.3, 5, 8, 0.8, C.gunmetal, { studs: false });
+  m.step(7).tile(-2.2, 20, -2.55, 2.1, 0.35, C.red, {}, 6).tile(0.1, 20, -2.55, 2.1, 0.35, C.red, {}, 6);
+  m.curve(-2.5, 27, -3.3, 5, 2, 0.8, C.gunmetal, 'front');
+});
+
+/** Loose bricks drifting in zero gravity around the desk. */
+const floater = (center: Vec3Tuple, color: string, w: number, d: number, h: number) => ({
+  center, w, d, h, pieces: moc((m) => { m.box(-w / 2, 0, -d / 2, w, h, d, color); }),
+});
+const FLOATERS = [
+  floater([-3.7, 2.7, -0.7], '#f5c518', 4, 2, 3),
+  floater([-2.4, 3.6, -2.1], '#1e64c8', 2, 2, 3),
+  floater([0.2, 4.0, -2.9], '#d92b2b', 2, 1, 1),
+  floater([2.6, 3.4, -2.1], '#1f9d55', 4, 2, 3),
+  floater([3.6, 2.3, -0.7], '#f5c518', 2, 2, 1),
+  floater([3.2, 0.7, 1.8], '#1e64c8', 2, 1, 3),
+  floater([-3.3, 0.5, 2.0], '#d92b2b', 2, 2, 3),
+  floater([-4.2, 1.5, 0.4], '#1f9d55', 1, 1, 3),
+  floater([1.4, 0.9, 2.5], '#f5c518', 2, 1, 1),
+];
 
 function FloatingBrick({ piece, index }: { piece: (typeof FLOATERS)[number]; index: number }) {
   const group = useRef<Group>(null);
-  // The pivot is at the center of the body and studs, so the same swept sphere
-  // covers every rotation. Placements also allow 0.11 on X/Z and 0.213 on Y.
-  const halfHeight = (piece.height - SEAM_GAP + STUD_HEIGHT) / 2;
-  useStopMotionFrame((sample, _, reduced) => {
-    if (!group.current) return;
-    const time = sample * (0.75 + index * 0.04);
-    const phase = index * 2.13;
+  const phase = index * 2.13;
+
+  useMotionFrame((time, _, reduced) => {
+    const node = group.current;
+    if (!node) return;
+    const t = time * (0.75 + index * 0.04);
     const sway = reduced ? 0 : 1;
-    group.current.position.set(
-      piece.center[0] + sway * 0.11 * Math.cos(time * 0.7 + phase),
-      piece.center[1] + sway * (0.17 * Math.sin(time + phase) + 0.043 * Math.sin(2.2 * time + phase)),
-      piece.center[2] + sway * 0.11 * Math.sin(time * 0.62 + phase),
+    node.position.set(
+      piece.center[0] + sway * 0.11 * Math.cos(t * 0.7 + phase),
+      piece.center[1] + sway * (0.17 * Math.sin(t + phase) + 0.043 * Math.sin(2.2 * t + phase)),
+      piece.center[2] + sway * 0.11 * Math.sin(t * 0.62 + phase),
     );
-    group.current.rotation.set(
-      0.22 + sway * 0.15 * Math.sin(time + phase),
-      index * 0.67 + sway * time * 0.43,
-      sway * 0.24 * Math.cos(time + phase),
+    node.rotation.set(
+      0.22 + sway * 0.15 * Math.sin(t + phase),
+      index * 0.67 + sway * t * 0.43,
+      sway * 0.24 * Math.cos(t + phase),
     );
   });
 
   return (
     <group ref={group} position={piece.center}>
-      <ProceduralBrick position-y={-halfHeight} width={piece.width} depth={piece.depth} height={piece.height} color={piece.color} />
+      <group position-y={-(piece.h * PLATE) / 2}>
+        <Build pieces={piece.pieces} spreadGap={0} />
+      </group>
+    </group>
+  );
+}
+
+/** One object on the desk: pulls apart in exploded view and builds itself on its own beat. */
+function Prop({
+  at, spread, step, clock, children,
+}: {
+  at: Vec3Tuple;
+  spread: Vec3Tuple;
+  step: number;
+  clock: AssemblyClock;
+  children: ReactNode;
+}) {
+  const group = useRef<Group>(null);
+  const apart = useRef(spring()).current;
+  const assembly = useMemo(() => ({ clock, delay: stepDelay(step) }), [clock, step]);
+
+  useMotionFrame((_, delta, reduced) => {
+    if (!group.current) return;
+    const target = usePortfolioStore.getState().isExploded ? 1 : 0;
+    if (reduced) apart.value = target;
+    else stepSpring(apart, target, delta, 130, 15);
+    group.current.position.set(
+      at[0] + spread[0] * apart.value,
+      at[1] + spread[1] * apart.value,
+      at[2] + spread[2] * apart.value,
+    );
+  });
+
+  return (
+    <group ref={group} position={at}>
+      <AssemblyContext.Provider value={assembly}>{children}</AssemblyContext.Provider>
+    </group>
+  );
+}
+
+function SwivelChair() {
+  const swivel = useRef<Group>(null);
+  const turn = useRef(spring()).current;
+  const hovered = useRef(false);
+
+  useMotionFrame((_, delta, reduced) => {
+    if (!swivel.current || reduced) return;
+    // The seat (not the base) gives under the cursor and swings back.
+    stepSpring(turn, hovered.current ? 0.22 : 0, delta, 60, 7);
+    swivel.current.rotation.y = turn.value;
+  });
+
+  return (
+    <group
+      rotation-y={CHAIR_ANGLE}
+      onPointerOver={(event) => { event.stopPropagation(); hovered.current = true; }}
+      onPointerOut={() => { hovered.current = false; }}
+    >
+      <Build pieces={CHAIR_BASE} />
+      <group ref={swivel}>
+        <Build pieces={CHAIR_SEAT} />
+      </group>
+    </group>
+  );
+}
+
+function Monitor({ image, yaw, cursor }: { image: Texture; yaw: number; cursor?: boolean }) {
+  const display = useRef<MeshBasicMaterial>(null!);
+  const caret = useRef<Mesh>(null);
+  useFrame(({ clock }, delta) => {
+    const brightness = usePortfolioStore.getState().theme === 'dark' ? 1.24 : 1;
+    display.current.color.setScalar(MathUtils.damp(display.current.color.r, brightness, 10, delta));
+    if (caret.current) caret.current.visible = clock.elapsedTime % 1.1 < 0.6;
+  });
+  return (
+    <group rotation-y={yaw}>
+      <Build pieces={MONITOR} />
+      <Snap step={4} position={[0, 11.7 * PLATE, 0.296]} drop={0.3}>
+        <mesh>
+          <planeGeometry args={[2.12, 1.13]} />
+          <meshBasicMaterial ref={display} map={image} toneMapped={false} />
+        </mesh>
+        {cursor && (
+          <mesh ref={caret} position={[-0.56, 0.085, 0.003]}>
+            <planeGeometry args={[0.04, 0.07]} />
+            <meshBasicMaterial color="#c4dfff" toneMapped={false} />
+          </mesh>
+        )}
+      </Snap>
     </group>
   );
 }
 
 export function HeroScene() {
-  const assembly = useAssemblyTime(1);
+  const clock = useAssemblyTime(1);
   const isExploded = usePortfolioStore((state) => state.isExploded);
   const terminal = useMemo(createTerminalTexture, []);
   const viewport = useMemo(createViewportTexture, []);
@@ -370,68 +283,40 @@ export function HeroScene() {
         isExploded={isExploded}
         fallback={(
           <>
-            <AssemblyPart clock={assembly} at={[0, 0, 0]} spread={[0, 0, 0]} delay={0} drop={0.9}>
-              <DeskSupports />
-            </AssemblyPart>
-            <AssemblyPart clock={assembly} at={[0, DESK_Y, -0.43]} spread={[0, 0.6, -0.55]} delay={0.18} drop={1.16}>
-              {[-1.6, 1.6].map((x) => (
-                <group key={x} position-x={x}>
-                  <ProceduralBrick width={4} depth={4} height={PLATE_HEIGHT} color={WOOD_LIGHT} flatTop />
-                  {/* 2x4 tile division groove */}
-                  <mesh position={[0, PLATE_HEIGHT - SEAM_GAP + 0.001, 0]}>
-                    <boxGeometry args={[3.14, 0.002, 0.014]} />
-                    <meshStandardMaterial color={WOOD_GROOVE} roughness={0.7} />
-                  </mesh>
-                </group>
-              ))}
-              {/* Exposed stud row along the back edge */}
-              {Array.from({ length: 7 }, (_, index) => (
-                <mesh
-                  key={index}
-                  geometry={studGeometry}
-                  position={[-2.8 + index * 0.8, PLATE_HEIGHT - SEAM_GAP, -1.2]}
-                  castShadow
-                  receiveShadow
-                >
-                  <meshPhysicalMaterial color={WOOD_LIGHT} {...ABS_FINISH} />
-                </mesh>
-              ))}
-            </AssemblyPart>
-            <AssemblyPart clock={assembly} at={[CHAIR_X, 0, CHAIR_Z]} spread={[-0.65, 0, 0.92]} delay={0.12} drop={0.82}>
+            <Prop clock={clock} at={[0, 0, -0.43]} spread={[0, 0, 0]} step={0}>
+              <Build pieces={DESK} spreadGap={0} />
+            </Prop>
+            <Prop clock={clock} at={[CHAIR_X, 0, CHAIR_Z]} spread={[-0.65, 0, 0.92]} step={2}>
               <SwivelChair />
-            </AssemblyPart>
+            </Prop>
           </>
         )}
       />
-      <AssemblyPart clock={assembly} at={[2.81, SURFACE_Y, -0.48]} spread={[0, 0.6, -0.55]} delay={0.18} drop={1.16}>
-        <LegoLightFixture variant="desk" rotation-y={Math.PI} power={13} />
-      </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[-1.29, SURFACE_Y, -1.07]} spread={[-1.15, 0.88, -0.62]} delay={0.32} drop={1.33}>
-        <Monitor image={terminal} yaw={0.2} />
-      </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[1.18, SURFACE_Y, -1.05]} spread={[1.22, 0.93, -0.75]} delay={0.41} drop={1.48}>
+      <Prop clock={clock} at={[2.81, SURFACE_Y, -0.48]} spread={[0, 0.6, -0.55]} step={8}>
+        <Snap step={0}><LegoLightFixture variant="desk" rotation-y={Math.PI} power={13} /></Snap>
+      </Prop>
+      <Prop clock={clock} at={[-1.29, SURFACE_Y, -1.07]} spread={[-1.15, 0.88, -0.62]} step={8}>
+        <Monitor image={terminal} yaw={0.2} cursor />
+      </Prop>
+      <Prop clock={clock} at={[1.18, SURFACE_Y, -1.05]} spread={[1.22, 0.93, -0.75]} step={9}>
         <Monitor image={viewport} yaw={-0.19} />
-      </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[-1.35, SURFACE_Y, 0.35]} spread={[-0.27, 0.75, 0.84]} delay={0.46} drop={1.01}>
-        <group rotation-y={-0.46} scale={1}><Keyboard /></group>
-      </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[0.07, SURFACE_Y, 0.57]} spread={[0.6, 0.54, 0.74]} delay={0.52} drop={0.95}>
-        <mesh geometry={MOUSE_GEOMETRY} castShadow receiveShadow>
-          <meshPhysicalMaterial color={CHARCOAL} {...ABS_FINISH} />
-        </mesh>
-        <mesh position={[0, 0.093, -0.12]} rotation-x={-0.318}>
-          <boxGeometry args={[0.3, 0.006, 0.01]} />
-          <meshStandardMaterial color="#0f131a" roughness={0.6} />
-        </mesh>
-      </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[2.57, SURFACE_Y, 0.5]} spread={[0.91, 0.42, 0.52]} delay={0.57} drop={0.87}>
-        <Mug />
-      </AssemblyPart>
-      <AssemblyPart clock={assembly} at={[CHAIR_X, SEAT_Y, CHAIR_Z]} spread={[-1.12, 0.58, 1.39]} delay={0.62} drop={1.1}>
-        <group rotation-y={CHAIR_ANGLE}>
-          <ProceduralMinifig pose="sitting" position={[0, -0.45, -0.06]} />
-        </group>
-      </AssemblyPart>
+      </Prop>
+      <Prop clock={clock} at={[-1.35, SURFACE_Y, 0.35]} spread={[-0.27, 0.75, 0.84]} step={11}>
+        <Nudge rotation-y={-0.46} strength={0.5}><Build pieces={KEYBOARD} /></Nudge>
+      </Prop>
+      <Prop clock={clock} at={[0.07, SURFACE_Y, 0.57]} spread={[0.6, 0.54, 0.74]} step={12}>
+        <Nudge rotation-y={0.15}><Build pieces={MOUSE} /></Nudge>
+      </Prop>
+      <Prop clock={clock} at={[2.57, SURFACE_Y, 0.5]} spread={[0.91, 0.42, 0.52]} step={13}>
+        <Nudge><Build pieces={MUG} /></Nudge>
+      </Prop>
+      <Prop clock={clock} at={[CHAIR_X, SEAT_Y, CHAIR_Z]} spread={[-1.12, 0.58, 1.39]} step={14}>
+        <Snap step={0} drop={1.1}>
+          <group rotation-y={CHAIR_ANGLE}>
+            <ProceduralMinifig pose="sitting" position={[0, -0.45, -0.06]} />
+          </group>
+        </Snap>
+      </Prop>
       {FLOATERS.map((piece, index) => <FloatingBrick key={index} piece={piece} index={index} />)}
     </>
   );

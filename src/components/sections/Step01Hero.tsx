@@ -3,9 +3,7 @@ import type { Navigate } from '../../hooks/useScrollSync';
 import { useTranslations } from '../../i18n/useTranslations';
 import { CV_URL } from '../layout/FixedHeader';
 import { LegoButton } from '../layout/LegoButton';
-import { ScrollCue } from '../layout/ScrollCue';
 import { StageControlButton } from '../layout/StageControlButton';
-import { StepBadge } from '../layout/StepBadge';
 
 export function Step01Hero({ navigate }: { navigate: Navigate }) {
   const { step1 } = useTranslations();
@@ -13,8 +11,7 @@ export function Step01Hero({ navigate }: { navigate: Navigate }) {
   return (
     <section id="inicio" data-step="1" aria-labelledby="hero-title" className="pt-[var(--header-height)]">
       <div className="chapter-shell pt-8 pb-16 text-center sm:pt-11 lg:pt-10">
-        <StepBadge step={1} label={step1.badge} />
-        <h1 id="hero-title" className="chapter-title mx-auto mt-4 max-w-5xl text-[clamp(2rem,5.6vw,4.7rem)]">
+        <h1 id="hero-title" className="chapter-title mx-auto max-w-5xl text-[clamp(2rem,5.6vw,4.7rem)]">
           {step1.title}
         </h1>
         <p className="mt-4 text-sm font-semibold sm:text-base">{step1.subtitle}</p>
@@ -39,7 +36,6 @@ export function Step01Hero({ navigate }: { navigate: Navigate }) {
             <FileText aria-hidden="true" size={16} />{step1.secondaryCta}
           </LegoButton>
         </div>
-        <div className="mt-6"><ScrollCue /></div>
       </div>
     </section>
   );

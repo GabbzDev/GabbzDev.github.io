@@ -199,15 +199,7 @@
   }
 
   .card-title {
-    @apply font-mono text-xs font-semibold tracking-[0.1em];
-  }
-
-  .editorial-label {
-    @apply inline-flex items-center gap-2 font-mono text-[11px] leading-snug font-semibold tracking-wider text-ink-secondary uppercase;
-  }
-
-  .editorial-pin {
-    @apply size-[6px] shrink-0 bg-lego-yellow;
+    @apply text-base font-bold tracking-tight;
   }
 
   .tech-tag {
@@ -221,15 +213,6 @@
   .nav-link[aria-current="location"]::after {
     @apply absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-lego-yellow content-[''];
   }
-
-  .scroll-cue-wheel {
-    animation: scroll-cue 1.8s ease-in-out infinite;
-  }
-}
-
-@keyframes scroll-cue {
-  0%, 65%, 100% { opacity: 1; transform: translateY(0); }
-  40% { opacity: 0.25; transform: translateY(4px); }
 }
 
 @media (min-width: 1024px) {
@@ -240,9 +223,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .scroll-cue-wheel { animation: none; }
-}
+@media (prefers-reduced-motion: reduce) {}
 
 .theme-switch { box-shadow: 0 2px 0 var(--border-subtle); cursor: pointer; }
 .theme-switch:active { transform: translateY(2px); }

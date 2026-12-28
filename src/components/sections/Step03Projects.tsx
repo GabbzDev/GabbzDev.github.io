@@ -6,13 +6,8 @@ import { useTranslations } from '../../i18n/useTranslations';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { LegoButton } from '../layout/LegoButton';
 import { StageControlButton } from '../layout/StageControlButton';
-import { StepBadge } from '../layout/StepBadge';
 
 const published = PROJECTS.filter(({ status }) => status !== 'coming-soon');
-
-function ordinal(value: number) {
-  return String(value).padStart(2, '0');
-}
 
 function ProjectListItem({ module, label }: { module: ProjectModule; label: string }) {
   const isSelected = usePortfolioStore((state) => state.selectedProjectId === module.id);
@@ -58,22 +53,13 @@ export function Step03Projects() {
   const lastSelected = usePortfolioStore((state) => state.lastSelectedProjectId) ?? published[0]?.id ?? null;
   const project = PROJECTS.find(({ id }) => id === selectedId);
   const localizedProject = project ? step3.projects[project.id] : undefined;
-  const position = project ? published.indexOf(project) : -1;
-  const counter = position >= 0
-    ? ordinal(position + 1) + ' / ' + ordinal(published.length)
-    : localizedProject?.code ?? project?.code ?? step3.fullViewCounter;
 
   return (
     <section id="projetos" data-step="3" aria-labelledby="projects-title" className="py-12 lg:py-16">
       <div className="chapter-shell">
         <header className="text-center">
-          <StepBadge step={3} label={step3.badge} />
-          <h2 id="projects-title" className="chapter-title mt-4">{step3.title}</h2>
+          <h2 id="projects-title" className="chapter-title">{step3.title}</h2>
           <div className="mt-4 flex min-h-7 flex-wrap items-center justify-center gap-2">
-            <p className="editorial-label">
-              <span aria-hidden="true" className="editorial-pin" />
-              {counter}
-            </p>
             {(localizedProject?.stack ?? project?.stack)?.map((item) => (
               <span key={item} className="tech-tag">{item}</span>
             ))}
@@ -150,8 +136,7 @@ export function Step03Projects() {
                   </LegoButton>
                 )}
                 {!project?.demoUrl && (project ? (
-                  <span className="editorial-label">
-                    <span aria-hidden="true" className="editorial-pin" />
+                  <span className="text-sm text-ink-secondary">
                     {step3.inDevelopment}
                   </span>
                 ) : (
