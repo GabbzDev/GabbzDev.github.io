@@ -17,6 +17,8 @@ const HAIR = '#352620';
 type ProceduralMinifigProps = ThreeElements['group'] & {
   pose?: 'sitting' | 'standing' | 'waving';
   heldPiece?: ReactNode;
+  /** Only the upper body animates; the feet stay pressed on their studs. */
+  plantedFeet?: boolean;
 };
 
 function createFace() {
@@ -53,7 +55,7 @@ function createFace() {
 
 const ACTION_BY_POSE = { sitting: 'Typing', standing: 'Idle', waving: 'Wave' };
 
-export function ProceduralMinifig({ pose = 'standing', heldPiece, ...groupProps }: ProceduralMinifigProps) {
+export function ProceduralMinifig({ pose = 'standing', heldPiece, plantedFeet, ...groupProps }: ProceduralMinifigProps) {
   if (!MINIFIG_MODEL_PATH) {
     return <ProceduralMinifigFallback pose={pose} heldPiece={heldPiece} {...groupProps} />;
   }
@@ -64,6 +66,7 @@ export function ProceduralMinifig({ pose = 'standing', heldPiece, ...groupProps 
         <LegoModelSlot
           modelPath={MINIFIG_MODEL_PATH}
           animationName={ACTION_BY_POSE[pose]}
+          plantedFeet={plantedFeet}
           fallback={<ProceduralMinifigFallback pose={pose} heldPiece={heldPiece} />}
         />
       </group>

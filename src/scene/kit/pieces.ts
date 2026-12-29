@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path,
   Quaternion, Shape, SphereGeometry, Vector2, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -9,12 +9,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const U = 0.2;
 export const PLATE = U * 0.4;
 export const BRICK = PLATE * 3;
+/** Plates in one stud pitch: the ratio that lets Technic parts line up with bricks (2 studs = 5 plates). */
+export const STUD_PLATES = U / PLATE;
 const GAP = 0.008;
 const BEVEL = 0.008;
 
 export type Finish = 'abs' | 'metal' | 'chrome' | 'rubber' | 'trans' | 'glow';
-export type Shape3 = 'box' | 'tile' | 'slope' | 'curve' | 'grille' | 'round' | 'cone' | 'dome' | 'bar' | 'ring' | 'disc';
-/** Side on which a slope/curve reaches its low edge, or on which SNOT studs are exposed. */
+export type Shape3 = 'box' | 'tile' | 'slope' | 'curve' | 'grille' | 'round' | 'cone' | 'dome' | 'bar' | 'ring' | 'disc' | 'beam';
+/** Side on which a slope/curve reaches its low edge, SNOT studs are exposed or Technic holes open. */
 export type Side = 'front' | 'back' | 'left' | 'right';
 
 export interface Piece {
@@ -107,6 +109,15 @@ export class Moc {
     return this.add('bar', from, to, color, false, options);
   }
 
+  /**
+   * Technic liftarm, one stud thick, with a through-hole every stud. `length` is in studs (one stud = 2.5 plates).
+   * `along` is the long axis and `holes` the side the holes open to ('front' = through z, 'right' = through x).
+   */
+  beam(x: number, y: number, z: number, length: number, along: 'x' | 'y' | 'z', color: string, holes: 'front' | 'right' = 'front', options?: Options) {
+    const size: Triple = [along === 'x' ? length : 1, (along === 'y' ? length : 1) * STUD_PLATES, along === 'z' ? length : 1];
+    return this.add('beam', [x, y, z], size, color, false, { side: holes, ...options });
+  }
+
   /** Flat ring facing +z (dial rims, lens bezels, hand wheels). Centre in grid units. */
   ring(x: number, y: number, z: number, diameter: number, color: string, options?: Options) {
     return this.add('ring', [x, y, z], [diameter, 0, diameter], color, false, options);
@@ -180,6 +191,29 @@ function slopeGeometry(w: number, h: number, d: number, curved: boolean) {
   });
 }
 
+/** Liftarm centred on the origin: long axis along x, holes through z. */
+function beamGeometry(length: number) {
+  return cached(`beam|${length}`, () => {
+    const radius = (U - GAP) / 2;
+    const reach = ((length - 1) * U) / 2;
+    const shape = new Shape();
+    shape.absarc(reach, 0, radius - BEVEL / 2, -Math.PI / 2, Math.PI / 2, false);
+    shape.absarc(-reach, 0, radius - BEVEL / 2, Math.PI / 2, (Math.PI * 3) / 2, false);
+    shape.closePath();
+    for (let index = 0; index < length; index++) {
+      const hole = new Path();
+      hole.absarc(index * U - reach, 0, U * 0.31, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+    }
+    const depth = U - GAP - BEVEL;
+    const geometry = new ExtrudeGeometry(shape, {
+      depth, bevelEnabled: true, bevelSize: BEVEL / 2, bevelThickness: BEVEL / 2, bevelSegments: 1, curveSegments: 6,
+    });
+    geometry.translate(0, 0, -depth / 2);
+    return geometry;
+  });
+}
+
 const SIDE_YAW: Record<Side, number> = { front: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2 };
 
 function placed(source: BufferGeometry, x: number, y: number, z: number, yaw = 0) {
@@ -190,7 +224,7 @@ function placed(source: BufferGeometry, x: number, y: number, z: number, yaw = 0
 }
 
 function insidePiece(piece: Piece, x: number, y: number, z: number) {
-  if (piece.shape === 'bar' || piece.shape === 'ring' || piece.shape === 'disc' || piece.finish === 'trans') return false;
+  if (piece.shape === 'bar' || piece.shape === 'ring' || piece.shape === 'disc' || piece.shape === 'beam' || piece.finish === 'trans') return false;
   const [px, py, pz] = piece.at;
   const [w, h, d] = piece.size;
   return x > px * U && x < (px + w) * U && y > py * PLATE && y < (py + h) * PLATE
@@ -246,6 +280,15 @@ export function pieceGeometries(piece: Piece, pieces: Piece[]): BufferGeometry[]
     ], 24)).clone();
     geometry.rotateX(Math.PI / 2);
     geometry.translate(x * U, y * PLATE, z * U);
+    return [geometry];
+  }
+
+  if (piece.shape === 'beam') {
+    const upright = h / STUD_PLATES > Math.max(w, d);
+    const geometry = beamGeometry(Math.round(Math.max(w, d, h / STUD_PLATES))).clone();
+    if (upright) geometry.rotateZ(Math.PI / 2);
+    if (piece.side === 'right' || piece.side === 'left') geometry.rotateY(Math.PI / 2);
+    geometry.translate((x + w / 2) * U, (y + h / 2) * PLATE, (z + d / 2) * U);
     return [geometry];
   }
 

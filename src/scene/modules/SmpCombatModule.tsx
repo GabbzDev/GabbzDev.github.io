@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { Group, Mesh } from 'three';
-import { Build, createMaterial, explodeLift, Lift, Snap } from '../kit/Build';
+import { Build, createMaterial, Lift, Snap } from '../kit/Build';
+import { explodeLifts, volumesOf } from '../kit/explode';
 import { C } from '../kit/palette';
 import { moc, PLATE, U } from '../kit/pieces';
 import { spring, stepSpring, useMotionFrame } from '../motion/motion';
@@ -8,133 +9,170 @@ import { useModuleMotion } from './ModuleShell';
 import type { ModuleProps } from './moduleLayout';
 import { METAL_FINISH } from './moduleParts';
 
-/** Plate height of the front fan bay / ports (middle band of the server). */
-const FRONT_ANCHOR = 5;
-/** Plate height of the top deck the arena stands on. */
-const DECK_ANCHOR = 10.5;
-const BASE_BOTTOM = -0.6;
-const BASE_TOP = BASE_BOTTOM + 12 * PLATE;
-const LAYER_TRAVEL = 0.62;
+const S = { studs: false };
+const PANEL = '#262d3a';
+const OBSIDIAN = '#2b2140';
 
-/** Server chassis (8x12 studs): the authoritative logic half of the module. */
-const SERVER = moc((m) => {
-  m.hold(0.5).step(0).box(-4, 0, -6, 8, 1, 12, C.black, { studs: false });
-  for (const [index, y] of [1, 4, 7].entries()) {
-    // One course per band: base, middle, top.
-    const course = m.hold(y + 1.5).step(1 + index);
-    for (const x of [-4, 3]) for (const z of [-6, 5]) course.box(x, y, z, 1, 3, 1, C.gunmetal, { studs: false });
-    course.box(-3.6, y, -5.6, 7.2, 3, 11.2, index === 1 ? C.darkGray : '#262d3a', { studs: false });
+/** Heights in plates: chassis 0-10, lid 10-12, arena ground 12-16, castle above. */
+const LID_Y = 10;
+const ARENA_Y = 12;
+/** Walkable surface of the arena, relative to its underside. */
+const GROUND = 4;
+/** How far the visual layer floats off the server logic while the module is inspected. */
+const LAYER_TRAVEL = 0.5;
+const FAN = { x: -2, y: 5.5 };
+
+/** Server chassis (10 x 12 studs): the authoritative logic half of the module. */
+const CHASSIS = moc((m) => {
+  m.step(0).box(-5, 0, -6, 10, 1, 12, C.black, S);
+  m.step(1).box(-4, 1, -5, 8, 9, 10, C.black, S);
+  for (let course = 0; course < 3; course++) {
+    const y = 1 + course * 3;
+    m.step(1 + course);
+    for (const x of [-5, 4]) for (const z of [-6, 5]) m.box(x, y, z, 1, 3, 1, C.gunmetal, S);
+    m.box(-4, y, -6, 4, 3, 1, PANEL, S).box(0, y, -6, 4, 3, 1, PANEL, S);
+    for (const x of [-5, 4]) {
+      if (course !== 1) {
+        m.box(x, y, -5, 1, 3, 4, PANEL, S).box(x, y, -1, 1, 3, 2, PANEL, S).box(x, y, 1, 1, 3, 4, PANEL, S);
+        continue;
+      }
+      // Ventilated middle course.
+      m.box(x, y, -5, 1, 3, 1, PANEL, S).box(x, y, 4, 1, 3, 1, PANEL, S);
+      for (let slat = 0; slat < 8; slat++) m.box(x < 0 ? -4.7 : 4, y, -3.8 + slat, 0.7, 3, 0.6, C.pearl, { ...S, finish: 'metal' });
+    }
   }
-  // Ribbed flanks and the front fan bay / port row ride with the middle course.
-  m.hold(FRONT_ANCHOR).step(4);
-  for (const x of [-4, 3.5]) {
-    for (let slat = 0; slat < 7; slat++) m.box(x, 2, -4.3 + slat * 1.3, 0.5, 6.5, 0.6, C.black, { studs: false });
-  }
-  // Front: fan bay, port row, patch cables.
-  m.step(5).box(-3, 1.5, 5.6, 3.6, 8, 0.3, C.black, { studs: false });
-  m.ring(-1.2, 5.5, 6, 3, C.pearl, { finish: 'metal' });
-  for (const x of [-2.6, 0.2]) for (const y of [2.4, 8.6]) m.disc(x, y, 5.95, 0.35, 0.2, C.lightGray, { finish: 'chrome' });
-  m.step(6).box(1, 6.4, 5.6, 2.4, 3, 0.35, C.gunmetal, { studs: false });
-  m.box(1, 2, 5.6, 2.4, 3.4, 0.35, C.gunmetal, { studs: false });
-  for (const [x, color] of [[1.25, C.yellow], [2, C.blue], [2.75, C.green]] as const) {
-    m.box(x, 2.7, 5.9, 0.5, 1.4, 0.2, C.black, { studs: false });
-    m.bar([x + 0.25, 3.4, 6], [x + 0.25, 1.6, 6.9], color).bar([x + 0.25, 1.6, 6.9], [x - 1, 0.6, 6.4], color);
-  }
-  // Top deck and guide sockets.
-  m.hold(10.5).step(7).tile(-4, 10, -6, 4, 1, C.green).tile(0, 10, -6, 4, 1, C.green);
-  m.tile(-4, 10, 5, 3, 1, C.green).grille(-1, 10, 5, 2, 1, C.pearl, { finish: 'metal' }).tile(1, 10, 5, 3, 1, C.green);
-  m.box(-4, 10, -5, 1, 1, 10, C.gunmetal, { studs: false }).box(3, 10, -5, 1, 1, 10, C.gunmetal, { studs: false });
-  // Guide sockets the arena lifts out of.
-  m.step(8);
-  for (const x of [-3, 2]) for (const z of [-5, 3]) m.round(x, 11, z, 1, 1, C.pearl, { studs: false });
+  // Front: fan bay on the left, patch panel on the right.
+  m.step(4).box(-4, 1, 5, 4, 9, 0.5, C.gunmetal, S).box(0, 1, 5, 4, 9, 0.7, PANEL, S);
+  m.step(5).disc(FAN.x, FAN.y, 5.55, 3.4, 0.1, C.black).ring(FAN.x, FAN.y, 5.68, 3.2, C.pearl, { finish: 'metal' });
+  for (const x of [-3.7, -0.3]) for (const y of [1.8, 9.2]) m.disc(x, y, 5.55, 0.34, 0.12, C.lightGray, { finish: 'chrome' });
+  m.step(6);
+  [C.yellow, C.blue, C.red].forEach((color, index) => {
+    const x = 0.55 + index * 1.05;
+    m.box(x, 2.6, 5.7, 0.8, 1.6, 0.1, C.black, S).box(x + 0.15, 2.8, 5.8, 0.5, 1.1, 0.3, C.lightGray, S);
+    // Patch lead: out of the port and down into the foot plate.
+    m.bar([x + 0.4, 3.3, 6.05], [x + 0.4, 1.6, 6.3], color, { radius: 0.022 }).bar([x + 0.4, 1.6, 6.3], [x + 0.4, 0.5, 6], color, { radius: 0.022 });
+  });
 });
 
-/** Exploded rise of the arena (one band above the server deck). */
-const ARENA_LIFT = explodeLift(SERVER, 12.5);
-const DECK_LIFT = explodeLift(SERVER, DECK_ANCHOR);
-const TOWER_ANCHOR = 7;
-const GATE_ANCHOR = 11;
-
-/** Terraced voxel arena: stone rim, grass tiers, dirt path, lava and water channels. */
-const ARENA = moc((m) => {
-  // Ground: base plate, terraced terrain, chest and fence stay together.
-  m.hold(2).step(5).box(-4, 0, -6, 8, 1, 12, C.darkGreen, { studs: false });
-  m.step(6);
-  const heights = [
-    [3, 3, 2, 1, 1, 0, 0, 1],
-    [3, 2, 1, 1, 1, 0, 0, 1],
-    [2, 1, 1, 1, 1, 1, 0, 1],
-    [1, 1, 1, 1, 1, 1, 0, 0],
-    [1, 1, 1, 1, 1, 1, 1, 0],
-    [1, 0, 1, 1, 1, 1, 1, 0],
-    [0, 0, 1, 1, 1, 1, 1, 1],
-    [0, 0, 1, 1, 1, 1, 1, 1],
-    [1, 0, 0, 1, 1, 1, 1, 2],
-    [1, 0, 0, 0, 1, 1, 2, 2],
-    [2, 1, 0, 0, 1, 1, 2, 3],
-    [2, 1, 1, 1, 1, 2, 3, 3],
-  ];
-  heights.forEach((row, j) => row.forEach((level, i) => {
-    const x = i - 4;
-    const z = j - 6;
-    if (level === 0) {
-      // Water channel: translucent tile over a dark bed.
-      m.tile(x, 1, z, 1, 1, C.transBlue, { finish: 'trans' });
-      return;
-    }
-    if (level > 1) m.box(x, 1, z, 1, (level - 1) * 1.5, 1, level > 2 ? C.gray : C.brown, { studs: false });
-    const top = 1 + (level - 1) * 1.5;
-    const grass = (i * 7 + j * 5) % 4;
-    const color = level > 2 ? C.lightGray : grass === 0 ? C.lime : C.green;
-    if ((i + j * 3) % 7 === 0 && level === 1) m.tile(x, top, z, 1, 1, C.darkTan);
-    else m.box(x, top, z, 1, 1, 1, color);
-  }));
-  // Corner towers with crenellations and banners: one band above the ground.
-  m.hold(TOWER_ANCHOR);
-  for (const [x, z] of [[-4, -6], [3, -6], [-4, 5], [3, 5]] as const) {
-    const base = x === -4 && z === -6 ? 5 : x === 3 && z === 5 ? 5 : 3.5;
-    m.step(7).box(x, base, z, 1, 3, 1, C.gray, { studs: false });
-    m.step(8).box(x, base + 3, z, 1, 3, 1, C.darkGray, { studs: false });
-    m.step(9).box(x - 0.1, base + 6, z - 0.1, 1.2, 1, 1.2, C.lightGray);
-    m.step(10).round(x, base + 7, z, 1, 1.5, C.transGreen, { finish: 'trans' });
+/** Lid with the four guide sockets the arena slides on. */
+const LID = moc((m) => {
+  m.step(4).box(-5, LID_Y, -6, 10, 1, 12, C.gunmetal, S);
+  m.step(5);
+  for (const [x, width] of [[-5, 4], [-1, 2], [1, 4]]) {
+    m.tile(x, LID_Y + 1, 5, width, 1, C.green).tile(x, LID_Y + 1, -6, width, 1, C.green);
   }
-  // Gatehouse beam and banner across the back: the top band.
-  m.hold(GATE_ANCHOR);
-  m.step(9).box(-3, 10, -6, 6, 1.5, 0.8, C.darkGray, { studs: false });
-  m.step(10).tile(-3, 11.5, -6, 2, 0.8, C.lightGray).box(-1, 11.5, -6, 2, 1, 0.8, C.green).tile(1, 11.5, -6, 2, 0.8, C.lightGray);
-  m.box(-0.5, 7.6, -5.6, 1, 2.4, 0.25, C.green, { studs: false }).slope(-0.5, 6.4, -5.6, 1, 1.2, 0.25, C.darkGreen, 'left');
-  // Scattered props: chest and fence stay on the ground.
-  m.hold(2);
-  m.step(11).box(1.2, 2, 1.8, 1.3, 1.6, 0.9, C.brown, { studs: false }).curve(1.2, 3.6, 1.8, 1.3, 1, 0.9, C.brown, 'front');
-  m.box(1.7, 2.9, 2.65, 0.3, 0.9, 0.15, C.gold, { studs: false, finish: 'metal' });
-  for (const z of [-2, -0.8, 0.4]) m.box(-3.6, 2, z, 0.35, 3, 0.35, C.brown, { studs: false });
-  m.bar([-3.42, 4, -1.8], [-3.42, 4, 0.55], C.brown, { radius: 0.018 });
+  for (const x of [-5, 4]) for (const z of [-5, 0]) m.tile(x, LID_Y + 1, z, 1, 5, C.green);
+  m.box(-4, LID_Y + 1, -5, 8, 0.5, 10, C.darkGray, S);
+});
+const PIN_SPOTS = [[-3, -4], [3, -4], [-3, 4], [3, 4]] as const;
+
+/**
+ * Top-down arena, 10 x 12 studs (first row is the back). g grass, s stone ring, d dirt path,
+ * w water, l lava, b plank bridge.
+ */
+const MAP = [
+  'gggggggggg',
+  'ggggddgggg',
+  'ggggddgggg',
+  'ggssssssgg',
+  'ggssssssgg',
+  'ggssssssll',
+  'ggssssssll',
+  'ggssssssgg',
+  'ggssssssgg',
+  'wwggddgggg',
+  'wwwwbbwwww',
+  'gggwbbwwgg',
+];
+
+/** Voxel terrain with its props (y = 0 is the underside). */
+const TERRAIN = moc((m) => {
+  m.step(6).box(-5, 0, -6, 10, 1, 12, C.brown, S);
+  MAP.forEach((row, line) => {
+    const z = line - 6;
+    // Merge equal neighbours into 1xN plates, at most four studs long.
+    for (let start = 0; start < row.length;) {
+      const kind = row[start];
+      let end = start + 1;
+      while (end < row.length && row[end] === kind && end - start < 4) end++;
+      const x = start - 5;
+      const width = end - start;
+      start = end;
+      if (kind === 'w' || kind === 'l') {
+        m.step(6).tile(x, 1, z, width, 1, kind === 'w' ? C.darkBlue : C.red);
+        m.step(7).tile(x, 2, z, width, 1, kind === 'w' ? C.transBlue : C.orange, { finish: 'trans' });
+        continue;
+      }
+      m.step(6).box(x, 1, z, width, 2, 1, C.brown, S);
+      m.step(7);
+      if (kind === 'g') m.box(x, 3, z, width, 1, 1, (line + x) % 3 ? C.green : C.lime);
+      else if (kind === 'b') m.tile(x, 3, z, width, 1, C.nougat);
+      else if (kind === 'd') m.tile(x, 3, z, width, 1, C.darkTan);
+      else m.tile(x, 3, z, width, 1, line % 2 ? C.lightGray : C.gray);
+    }
+  });
+  // Oak.
+  m.step(8).box(-4, GROUND, -2, 1, 6, 1, C.brown, S);
+  m.step(9).box(-5, GROUND + 6, -3, 3, 3, 3, C.darkGreen);
+  m.step(10).box(-4, GROUND + 9, -2, 1, 2, 1, C.green);
+  // Loot chest.
+  m.step(8).box(3, GROUND, 1, 2, 2, 1, C.nougat, S).tile(3, GROUND + 2, 1, 2, 1, C.brown);
+  m.box(3.8, GROUND + 1.2, 2, 0.4, 1.2, 0.1, C.gold, { ...S, finish: 'metal' });
+  // Lantern posts on the shore.
+  for (const x of [-5, 4]) {
+    m.step(8).box(x, GROUND, 5, 1, 3, 1, C.darkGray);
+    m.step(9).round(x, GROUND + 3, 5, 1, 2, C.transYellow, { finish: 'trans' });
+  }
+});
+
+const TOWER_TOP = GROUND + 10;
+/** Two round-roofed towers joined by a portal of obsidian. */
+const CASTLE = moc((m) => {
+  for (const x of [-5, 3]) {
+    for (let course = 0; course < 3; course++) {
+      m.step(8 + course).box(x, GROUND + course * 3, -6, 2, 3, 2, course === 1 ? C.gray : C.lightGray, S);
+    }
+    m.box(x + 0.75, GROUND + 4, -4, 0.5, 2.4, 0.06, C.black, S);
+    m.step(11).box(x, GROUND + 9, -6, 2, 1, 2, C.darkGray);
+    m.step(12).cone(x, TOWER_TOP, -6, 2, 5, C.green, S);
+  }
+  for (const x of [-3, 2]) {
+    m.step(8).box(x, GROUND, -6, 1, 3, 1, C.gray, S).box(x, GROUND + 3, -6, 1, 3, 1, C.lightGray, S);
+    m.step(9).box(x, GROUND + 6, -6, 1, 1, 1, C.gray);
+  }
+  for (let block = 0; block < 4; block++) {
+    m.step(8 + (block >> 1));
+    for (const x of [-2, 1]) m.box(x, GROUND + block * 3, -6, 1, 3, 1, OBSIDIAN, S);
+  }
+  m.step(8).box(-1, GROUND, -6, 2, 1, 1, OBSIDIAN, S);
+  m.step(10).box(-1, GROUND + 9, -6, 2, 3, 1, OBSIDIAN, S);
+  m.step(11).tile(-2, GROUND + 12, -6, 4, 1, C.gunmetal);
 });
 
 const FIGHTER = (shirt: string) => moc((m) => {
-  for (const x of [-0.55, 0.05]) m.box(x, 0, -0.3, 0.5, 2.2, 0.6, C.darkBlue, { studs: false });
-  m.box(-0.6, 2.2, -0.35, 1.2, 2.8, 0.7, shirt, { studs: false });
-  m.tile(-0.6, 2.2, 0.3, 1.2, 0.1, C.brown);
-  m.box(-0.5, 5, -0.5, 1, 2.2, 1, C.nougat, { studs: false });
-  m.box(-0.55, 7.2, -0.55, 1.1, 0.8, 1.1, C.brown);
-  for (const x of [-0.27, 0.13]) m.box(x, 5.9, 0.48, 0.14, 0.4, 0.06, C.black, { studs: false });
+  for (const x of [-0.6, 0.02]) m.box(x, 0, -0.3, 0.58, 2.4, 0.6, C.darkBlue, S);
+  m.box(-0.6, 2.4, -0.35, 1.2, 2.8, 0.7, shirt, S);
+  m.box(-0.5, 5.2, -0.5, 1, 1.8, 1, C.nougat, S).box(-0.5, 7, -0.5, 1, 0.8, 1, C.brown);
+  for (const x of [-0.29, 0.13]) m.box(x, 5.9, 0.5, 0.16, 0.45, 0.05, C.black, S);
 });
 const FIGHTERS = [FIGHTER(C.azure), FIGHTER(C.red)];
 
+/** Hinged at the shoulder. */
 const SWORD_ARM = (shirt: string) => moc((m) => {
-  m.box(-0.2, -2.4, -0.22, 0.4, 2.6, 0.44, shirt, { studs: false });
-  m.box(-0.16, -3, -0.2, 0.32, 0.7, 0.4, C.nougat, { studs: false });
-  m.box(-0.35, -2.9, 0.15, 0.7, 0.45, 0.22, C.gold, { studs: false, finish: 'metal' });
-  m.box(-0.13, -2.82, 0.35, 0.26, 0.3, 1.9, C.lightGray, { studs: false, finish: 'chrome' });
+  m.box(-0.2, -2.4, -0.22, 0.4, 2.6, 0.44, shirt, S).box(-0.16, -3, -0.2, 0.32, 0.6, 0.4, C.nougat, S);
+  m.box(-0.4, -2.95, 0.2, 0.8, 0.5, 0.2, C.gold, { ...S, finish: 'metal' });
+  m.box(-0.14, -2.9, 0.4, 0.28, 0.4, 1.9, C.white, S);
 });
 const ARMS = [SWORD_ARM(C.azure), SWORD_ARM(C.red)];
 
 const SHIELD = moc((m) => {
-  m.box(-0.2, -2.4, -0.22, 0.4, 2.6, 0.44, C.azure, { studs: false });
-  m.box(-0.65, -3.4, 0.25, 1.1, 2.8, 0.25, C.gray, { studs: false }).disc(-0.1, -2, 0.55, 0.5, 0.2, C.gold, { finish: 'metal' });
+  m.box(-0.2, -2.4, -0.22, 0.4, 2.6, 0.44, C.azure, S);
+  m.box(-0.65, -3.4, 0.25, 1.1, 2.8, 0.25, C.gray, S).disc(-0.1, -2, 0.55, 0.5, 0.2, C.gold, { finish: 'metal' });
 });
 
-function Fighter({ index, position }: { index: 0 | 1; position: [number, number, number] }) {
+const FIGHTER_SCALE = 1.3;
+
+function Fighter({ index }: { index: 0 | 1 }) {
   const motion = useModuleMotion();
   const body = useRef<Group>(null);
   const swing = useRef<Group>(null);
@@ -148,61 +186,86 @@ function Fighter({ index, position }: { index: 0 | 1; position: [number, number,
     const beat = (time * (duel > 0.5 ? 1.5 : 0.45) + index * 0.5) % 1;
     const goal = beat < 0.18 ? -2.3 : beat < 0.3 ? -0.2 : -0.7;
     stepSpring(arm, reduced ? -0.7 : goal, delta, 260, 17);
-    stepSpring(lunge, !reduced && beat >= 0.18 && beat < 0.4 ? 0.09 : 0, delta, 200, 16);
+    stepSpring(lunge, !reduced && beat >= 0.18 && beat < 0.4 ? 0.07 : 0, delta, 200, 16);
     swing.current.rotation.x = arm.value;
     body.current.position.z = lunge.value;
   });
 
+  // They face each other across the stone ring, in profile to the camera.
+  const side = index ? 1 : -1;
   return (
-    <group position={position} rotation-y={index ? Math.PI : 0}>
+    <group position={[side * 2 * U, GROUND * PLATE, 0]} rotation-y={(-side * Math.PI) / 2 + 0.2} scale={FIGHTER_SCALE}>
       <group ref={body}>
-        <Build pieces={FIGHTERS[index]} />
-        <group ref={swing} position={[0.8 * U, 4.7 * PLATE, 0]}>
-          <Build pieces={ARMS[index]} />
+        <Build pieces={FIGHTERS[index]} rigid />
+        <group ref={swing} position={[0.82 * U, 4.9 * PLATE, 0]}>
+          <Build pieces={ARMS[index]} rigid />
         </group>
-        {index === 0 && (
-          <group position={[-0.8 * U, 4.7 * PLATE, 0]} rotation-x={-0.3}>
-            <Build pieces={SHIELD} />
-          </group>
-        )}
+        <group position={[-0.82 * U, 4.9 * PLATE, 0]} rotation-x={-0.3}>
+          <Build pieces={index ? ARMS[1] : SHIELD} rigid />
+        </group>
       </group>
     </group>
   );
 }
 
-const CRYSTALS = [
-  { color: C.transBlue, at: [-2.6, 4.2], height: 8 },
-  { color: C.transPurple, at: [2.6, -3.6], height: 10 },
-];
+const CRYSTALS = [{ color: C.transBlue, x: -4 }, { color: C.transPurple, x: 4 }];
 
-/** Gem on a rod: it rises out of its socket and turns only while the module is inspected. */
-function Crystal({ color, at, height }: (typeof CRYSTALS)[number]) {
+/** Gem on a tower roof: it rises off its finial and turns only while the module is inspected. */
+function Crystal({ color, x }: (typeof CRYSTALS)[number]) {
   const motion = useModuleMotion();
   const gem = useRef<Mesh>(null);
   const rise = useRef(spring()).current;
-  const materials = useMemo(() => [createMaterial(color, 'trans'), createMaterial(C.pearl, 'metal')], [color]);
+  const material = useMemo(() => createMaterial(color, 'trans'), [color]);
+  const seat = (TOWER_TOP + 6.6) * PLATE;
 
-  useEffect(() => () => materials.forEach((material) => material.dispose()), [materials]);
+  useEffect(() => () => material.dispose(), [material]);
   useMotionFrame((_, delta, reduced) => {
     if (!gem.current) return;
     const active = reduced ? 0 : Math.max(motion.hover, motion.select);
     stepSpring(rise, active > 0.5 ? 1 : 0, delta, 120, 10);
-    gem.current.position.y = height * PLATE + rise.value * 0.18;
+    gem.current.position.y = seat + rise.value * 0.1;
     gem.current.rotation.y += delta * active * 2.2;
-    materials[0].emissiveIntensity = (0.3 + rise.value * 1.2) * (1 - 0.7 * motion.dim);
+    material.emissiveIntensity = (0.3 + rise.value * 1.2) * (1 - 0.7 * motion.dim);
   });
 
   return (
-    <group position={[at[0] * U, 0, at[1] * U]}>
-      <mesh material={materials[1]} position-y={height * PLATE * 0.55} castShadow>
-        <cylinderGeometry args={[0.022, 0.03, height * PLATE * 0.7, 8]} />
-      </mesh>
-      <mesh ref={gem} material={materials[0]} scale={[0.75, 1.3, 0.75]}>
-        <octahedronGeometry args={[0.12, 0]} />
-      </mesh>
-    </group>
+    <mesh ref={gem} material={material} position={[x * U, seat, -5 * U]} scale={[0.8, 1.15, 0.8]}>
+      <octahedronGeometry args={[0.12, 0]} />
+    </mesh>
   );
 }
+
+/** Rippling membrane inside the obsidian frame. */
+function PortalMembrane() {
+  const motion = useModuleMotion();
+  const material = useMemo(() => {
+    const created = createMaterial(C.transPurple, 'trans');
+    created.opacity = 0.78;
+    return created;
+  }, []);
+
+  useEffect(() => () => material.dispose(), [material]);
+  useMotionFrame((time, _, reduced) => {
+    const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(time * 2.2);
+    material.emissiveIntensity = (0.55 + pulse * 0.35 + Math.max(motion.hover, motion.select) * 0.6) * (1 - 0.7 * motion.dim);
+  });
+
+  return (
+    <mesh material={material} position={[0, (GROUND + 5) * PLATE, -5.5 * U]}>
+      <boxGeometry args={[2 * U, 8 * PLATE, 0.3 * U]} />
+    </mesh>
+  );
+}
+
+const FAN_BLADES = moc((m) => {
+  for (let index = 0; index < 5; index++) {
+    const angle = (index / 5) * Math.PI * 2;
+    for (const [radius, twist] of [[0.6, 0.2], [1.05, 0.5]] as const) {
+      m.disc(Math.cos(angle + twist) * radius, Math.sin(angle + twist) * radius * 2.5, 0, radius * 0.75, 0.1, C.lightGray);
+    }
+  }
+  m.disc(0, 0, 0.08, 0.9, 0.22, C.pearl, { finish: 'metal' });
+});
 
 function ServerFan() {
   const blades = useRef<Group>(null);
@@ -213,23 +276,11 @@ function ServerFan() {
   });
 
   return (
-    <group position={[-1.2 * U, 5.5 * PLATE, 6 * U]}>
-      <group ref={blades}>
-        <Build pieces={FAN} />
-      </group>
+    <group ref={blades} position={[FAN.x * U, FAN.y * PLATE, 5.68 * U]}>
+      <Build pieces={FAN_BLADES} rigid />
     </group>
   );
 }
-
-const FAN = moc((m) => {
-  for (let index = 0; index < 5; index++) {
-    const angle = (index / 5) * Math.PI * 2;
-    for (const [radius, twist] of [[0.55, 0.2], [0.95, 0.5]] as const) {
-      m.disc(Math.cos(angle + twist) * radius, Math.sin(angle + twist) * radius * 2.5, 0, radius * 0.75, 0.12, C.lightGray);
-    }
-  }
-  m.disc(0, 0, 0.1, 0.8, 0.3, C.pearl, { finish: 'metal' });
-});
 
 const STATUS = [C.transGreen, C.transGreen, C.transYellow];
 
@@ -240,30 +291,38 @@ function StatusLights() {
   useMotionFrame((time) => {
     // Tick-rate indicator: the lit bar walks down the panel.
     const lit = Math.floor(time * 2.5) % materials.length;
-    materials.forEach((material, index) => {
-      material.emissiveIntensity = (index === lit ? 2 : 0.35) * (1 - 0.7 * motion.dim);
-    });
+    for (let index = 0; index < materials.length; index++) {
+      materials[index].emissiveIntensity = (index === lit ? 2 : 0.35) * (1 - 0.7 * motion.dim);
+    }
   });
 
   return (
-    <group position={[2.2 * U, 7.2 * PLATE, 6 * U]}>
+    <group position={[2 * U, 5.8 * PLATE, 5.75 * U]}>
       {materials.map((material, index) => (
-        <mesh key={index} material={material} position-y={index * 0.064} userData={{ noDim: true }}>
-          <boxGeometry args={[0.34, 0.032, 0.02]} />
+        <mesh key={index} material={material} position-y={index * 0.09} userData={{ noDim: true }}>
+          <boxGeometry args={[0.5, 0.045, 0.03]} />
         </mesh>
       ))}
     </group>
   );
 }
 
-/** The posts that keep the logic (base) and the visual layer (arena) visibly separate. */
+const LIFTS = explodeLifts([
+  volumesOf(CHASSIS),
+  volumesOf(LID),
+  // Terrain plus both fighters with their swords raised.
+  [...volumesOf(TERRAIN, [0, ARENA_Y, 0]), [-4, ARENA_Y + GROUND, -2, 4, ARENA_Y + GROUND + 14, 2]],
+  volumesOf(CASTLE, [0, ARENA_Y, 0]),
+]);
+
+/** Steel posts that keep the logic (server) and the visual layer (arena) visibly separate. */
 function LayerPins() {
   const group = useRef<Group>(null);
   const motion = useModuleMotion();
 
   useMotionFrame(() => {
     if (!group.current) return;
-    const travel = motion.layer * LAYER_TRAVEL + motion.explode * (ARENA_LIFT - DECK_LIFT);
+    const travel = motion.layer * LAYER_TRAVEL + motion.explode * (LIFTS[2] - LIFTS[1]);
     group.current.visible = travel > 0.02;
     for (const pin of group.current.children) {
       pin.scale.y = Math.max(travel, 0.001);
@@ -272,10 +331,10 @@ function LayerPins() {
   });
 
   return (
-    <group ref={group} position-y={BASE_TOP - PLATE} visible={false}>
-      {[[-2.5, -4.5], [2.5, -4.5], [-2.5, 3.5], [2.5, 3.5]].map(([x, z]) => (
+    <group ref={group} position-y={ARENA_Y * PLATE} visible={false}>
+      {PIN_SPOTS.map(([x, z]) => (
         <mesh key={`${x}${z}`} position={[x * U, 0, z * U]} castShadow>
-          <cylinderGeometry args={[0.05, 0.05, 1, 10]} />
+          <cylinderGeometry args={[0.06, 0.06, 1, 12]} />
           <meshPhysicalMaterial color="#aab3c0" {...METAL_FINISH} />
         </mesh>
       ))}
@@ -288,27 +347,37 @@ export function SmpCombatModule(_: ModuleProps) {
   const arena = useRef<Group>(null);
 
   useMotionFrame(() => {
-    // The arena clears the lifted server deck by a full band in the exploded view.
-    if (arena.current) arena.current.position.y = BASE_TOP + motion.layer * LAYER_TRAVEL + motion.explode * ARENA_LIFT;
+    if (arena.current) arena.current.position.y = ARENA_Y * PLATE + motion.layer * LAYER_TRAVEL;
   });
 
   return (
     <group>
-      <Build pieces={SERVER} position-y={BASE_BOTTOM} />
-      <Snap step={8} lift={explodeLift(SERVER, FRONT_ANCHOR)}>
-        <group position-y={BASE_BOTTOM}>
+      <Lift by={LIFTS[0]}>
+        <Build pieces={CHASSIS} rigid />
+        <Snap step={7}>
           <ServerFan />
           <StatusLights />
-        </group>
-      </Snap>
-      <Lift by={DECK_LIFT}><LayerPins /></Lift>
-      <group ref={arena} position-y={BASE_TOP}>
-        <Build pieces={ARENA} />
-        <Snap step={12} lift={explodeLift(ARENA, 14)}>
-          <Fighter index={0} position={[-0.05, 2 * PLATE, -0.42]} />
-          <Fighter index={1} position={[0.05, 2 * PLATE, 0.3]} />
-          {CRYSTALS.map((crystal) => <Crystal key={crystal.color} {...crystal} />)}
         </Snap>
+      </Lift>
+      <Lift by={LIFTS[1]}>
+        <Build pieces={LID} rigid />
+        <LayerPins />
+      </Lift>
+      <group ref={arena} position-y={ARENA_Y * PLATE}>
+        <Lift by={LIFTS[2]}>
+          <Build pieces={TERRAIN} rigid />
+          <Snap step={11}>
+            <Fighter index={0} />
+            <Fighter index={1} />
+          </Snap>
+        </Lift>
+        <Lift by={LIFTS[3]}>
+          <Build pieces={CASTLE} rigid />
+          <Snap step={13}>
+            <PortalMembrane />
+            {CRYSTALS.map((crystal) => <Crystal key={crystal.color} {...crystal} />)}
+          </Snap>
+        </Lift>
       </group>
     </group>
   );

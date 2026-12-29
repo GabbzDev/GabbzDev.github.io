@@ -1,4 +1,3 @@
-import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { useMemo, useRef } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import type { Group } from 'three';
@@ -13,9 +12,11 @@ import { RoundBaseplate } from '../modules/RoundBaseplate';
 import { SmpCombatModule } from '../modules/SmpCombatModule';
 import { HUB_BASE_Y } from '../modules/moduleLayout';
 import type { ModuleProps } from '../modules/moduleLayout';
+import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { LegoModelSlot } from '../primitives/LegoModelSlot';
 import { Build } from '../kit/Build';
-import { moc } from '../kit/pieces';
+import { C } from '../kit/palette';
+import { moc, U } from '../kit/pieces';
 import { snapPose, useAssemblyTime, useMotionFrame } from '../motion/motion';
 
 const MODULE_BUILDERS: Record<string, ComponentType<ModuleProps>> = {
@@ -24,6 +25,36 @@ const MODULE_BUILDERS: Record<string, ComponentType<ModuleProps>> = {
   'smp-combat-system': SmpCombatModule,
   'expansion-slot': ExpansionSlotModule,
 };
+
+const colorOf = (id: string) => PROJECTS.find((project) => project.id === id)?.color ?? C.lightGray;
+/** Sector colours by quarter: +x, +z (front), -x, -z (back). */
+const SECTORS = ['smp-combat-system', 'portable-penguin', 'expansion-slot', 'auto-cut-pipeline'].map(colorOf);
+SECTORS[2] = C.yellow;
+
+/** Each quarter of the rim carries a short run of its project's colour; dark tiles mark the borders. */
+function sectorAccent(angle: number) {
+  const quarter = angle / (Math.PI / 2);
+  const offset = quarter - Math.round(quarter);
+  if (Math.abs(offset) < 0.22) return SECTORS[Math.round(quarter) % 4];
+  return Math.abs(Math.abs(offset) - 0.5) < 0.05 ? C.gunmetal : C.lightGray;
+}
+
+/** Corner brackets laid on the free studs around every sector, like parking marks. */
+const MARKINGS = moc((m) => {
+  const corner = (x: number, z: number, dx: 1 | -1, dz: 1 | -1, color: string) => {
+    m.tile(dx > 0 ? x : x - 1, 0, dz > 0 ? z : z - 1, 1, 1, color);
+    m.tile(dx > 0 ? x - 2 : x, 0, dz > 0 ? z : z - 1, 2, 1, color);
+    m.tile(dx > 0 ? x : x - 1, 0, dz > 0 ? z - 2 : z, 1, 2, color);
+  };
+  const [smp, penguin, expansion, studio] = SECTORS;
+  corner(5, 10, 1, 1, penguin);
+  corner(-5, 10, -1, 1, penguin);
+  corner(6, 6, -1, 1, smp);
+  corner(-6, 6, 1, 1, expansion);
+  m.tile(-8, 0, -7, 4, 1, studio).tile(4, 0, -7, 4, 1, studio);
+  // Service walkway across the hub: bare tiles with a yellow centre line.
+  for (let x = -4; x < 4; x += 2) m.tile(x, 0, -4, 2, 2, x % 4 ? C.lightGray : C.white);
+});
 
 /** Data-driven fallback so a new entry in `projects.ts` still shows up as a placeholder block. */
 function GenericModule({ project }: ModuleProps) {
@@ -50,9 +81,18 @@ export function ProjectHubScene(props: ThreeElements['group']) {
   return (
     <group {...props} position-y={HUB_BASE_Y}>
       <group ref={baseplate} position-y={-1.4}>
-        <LegoLightFixture variant="flood" position={[2.65, 0, 1.85]} rotation-y={-0.6} power={13} />
-        <LegoLightFixture variant="flood" position={[-2.82, 0, 1.65]} rotation-y={2.65} power={13} />
-        <RoundBaseplate outerRadius={4.1} upperRadius={3.55} studRadius={3.3} notchOnSelect />
+        {/* Stage floods on the rim, in the gaps between the front sector and the side ones. */}
+        <LegoLightFixture variant="flood" position={[7.5 * U, 0, 14.5 * U]} rotation-y={-1.27} power={12} scale={0.85} />
+        <LegoLightFixture variant="flood" position={[-7.5 * U, 0, 14.5 * U]} rotation-y={-1.87} power={12} scale={0.85} />
+        <RoundBaseplate
+          outerRadius={4.1}
+          upperRadius={3.55}
+          studRadius={3.3}
+          notchOnSelect
+          withInlay={false}
+          accentAt={sectorAccent}
+        />
+        <Build pieces={MARKINGS} rigid />
       </group>
       {PROJECTS.map((project, order) => {
         const Module = MODULE_BUILDERS[project.id] ?? GenericModule;

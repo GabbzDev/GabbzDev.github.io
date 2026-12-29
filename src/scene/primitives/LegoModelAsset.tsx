@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei';
 import { useEffect, useMemo, useRef } from 'react';
-import { AnimationMixer, Box3, Group, LoopRepeat, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from 'three';
+import { AnimationClip, AnimationMixer, Box3, Group, LoopRepeat, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from 'three';
 import type { AnimationAction, Material, Mesh, Object3D } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { prefersReducedMotion, useMotionFrame } from '../motion/motion';
@@ -11,6 +11,8 @@ export interface LegoModelAssetProps {
   url: string;
   isExploded?: boolean;
   animationName?: string;
+  /** Drop the clip's root, hip and leg tracks, so a standing figure keeps its soles on the studs. */
+  plantedFeet?: boolean;
   absFinish?: typeof MINIFIG_ABS_FINISH;
 }
 
@@ -106,11 +108,15 @@ function prepareModel(scene: Group, absFinish?: LegoModelAssetProps['absFinish']
   return { model, materials, offsets };
 }
 
-export default function LegoModelAsset({ url, isExploded, animationName, absFinish }: LegoModelAssetProps) {
+export default function LegoModelAsset({ url, isExploded, animationName, plantedFeet = false, absFinish }: LegoModelAssetProps) {
   const { scene, animations } = useGLTF(url, false, false, configureModelLoader);
   const { model, materials, offsets } = useMemo(() => prepareModel(scene, absFinish), [scene, absFinish]);
   const mixer = useMemo(() => new AnimationMixer(model), [model]);
-  const clip = animations.find((animation) => animation.name === animationName) ?? animations[0];
+  const clip = useMemo(() => {
+    const source = animations.find((animation) => animation.name === animationName) ?? animations[0];
+    if (!source || !plantedFeet) return source;
+    return new AnimationClip(source.name, source.duration, source.tracks.filter(({ name }) => !/^(Root|Hips|Leg_)/.test(name)));
+  }, [animations, animationName, plantedFeet]);
   const currentAction = useRef<AnimationAction | null>(null);
   const separation = useRef(0);
 

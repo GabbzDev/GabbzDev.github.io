@@ -97,14 +97,13 @@ interface Batch {
 }
 
 /** One draw call per colour per assembly layer. */
-/** One draw call per colour per assembly layer. */
-function compile(pieces: Piece[]) {
+function compile(pieces: Piece[], rigid = false) {
   const materials = new Map<string, MeshPhysicalMaterial>();
   const layers = new Map<number, Map<string, { parts: BufferGeometry[]; piece: Piece }>>();
   const profile = explodeProfile(pieces);
   for (const piece of pieces) {
     // One layer per (assembly step, exploded band): the step keeps the build order, the band the explode order.
-    const layerKey = piece.step * 16 + profile.bandOf(piece);
+    const layerKey = piece.step * 16 + (rigid ? 0 : profile.bandOf(piece));
     let layer = layers.get(layerKey);
     if (!layer) layers.set(layerKey, layer = new Map());
     const key = `${piece.finish}|${piece.color}`;
@@ -135,6 +134,8 @@ type BuildProps = ThreeElements['group'] & {
   /** Pass 0 to disable the exploded view for this model. */
   spreadGap?: number;
   drop?: number;
+  /** One undivided sub-assembly: it only travels with the `Lift` around it. */
+  rigid?: boolean;
 };
 
 function Layer({ step, lift, drop, seed, children }: {
@@ -153,7 +154,6 @@ const BAND_LIFTS = [0, 0.5, 1.1, 1.8, 2.55, 3.4];
 interface ExplodeProfile {
   scale: number;
   bandOf: (piece: Piece) => number;
-  bandAt: (plateY: number) => number;
 }
 
 const profiles = new WeakMap<Piece[], ExplodeProfile>();
@@ -173,7 +173,6 @@ function explodeProfile(pieces: Piece[]): ExplodeProfile {
   const size = height / count;
   const bandAt = (plateY: number) => Math.max(0, Math.min(BAND_LIFTS.length - 1, Math.floor((plateY - bottom) / size)));
   const profile: ExplodeProfile = {
-    bandAt,
     scale: (pieces as MocPieces).liftScale ?? 1,
     bandOf: (piece) => {
       const [low, high] = pieceSpan(piece);
@@ -184,24 +183,21 @@ function explodeProfile(pieces: Piece[]): ExplodeProfile {
   return profile;
 }
 
-/** Exploded rise (world units) of whatever sits at plate height `plateY` of `pieces` (above the top = the next band up). */
-export function explodeLift(pieces: Piece[], plateY: number) {
-  const profile = explodeProfile(pieces);
-  return BAND_LIFTS[profile.bandAt(plateY)] * profile.scale;
-}
-
-/** Rides along with a Build layer in exploded view (for objects that stand on a lifted layer). */
+/** One sub-assembly of the exploded view: everything inside rises together by `by` world units. */
 export function Lift({ by, children }: { by: number; children: ReactNode }) {
   const { spread } = useContext(AssemblyContext);
   const group = useRef<Group>(null);
   useMotionFrame(() => {
-    if (group.current) group.current.position.y = spread ? spread() * by : 0;
+    const y = spread ? spread() * by : 0;
+    if (!group.current || group.current.position.y === y) return;
+    group.current.position.y = y;
+    keepShadowsFresh();
   });
   return <group ref={group}>{children}</group>;
 }
 
-export function Build({ pieces, spreadGap = 1, drop = 0.9, ...groupProps }: BuildProps) {
-  const model = useMemo(() => compile(pieces), [pieces]);
+export function Build({ pieces, spreadGap = 1, drop = 0.9, rigid = false, ...groupProps }: BuildProps) {
+  const model = useMemo(() => compile(pieces, rigid), [pieces, rigid]);
   const scale = explodeProfile(pieces).scale;
 
   useEffect(() => () => {
@@ -215,7 +211,7 @@ export function Build({ pieces, spreadGap = 1, drop = 0.9, ...groupProps }: Buil
         <Layer
           key={`${step}|${band}`}
           step={step}
-          lift={spreadGap > 0 ? BAND_LIFTS[band] * scale : 0}
+          lift={spreadGap > 0 && !rigid ? BAND_LIFTS[band] * scale : 0}
           drop={drop}
           seed={index}
         >

@@ -1,96 +1,105 @@
 import { useRef } from 'react';
 import type { Group, Mesh } from 'three';
-import type { Vec3Tuple } from '../../data/projects';
-import { Build, explodeLift, Snap } from '../kit/Build';
+import { Build, Snap } from '../kit/Build';
+import type { Volume } from '../kit/explode';
 import { C } from '../kit/palette';
 import { moc, PLATE, U } from '../kit/pieces';
+import type { Moc } from '../kit/pieces';
 import { spring, stepSpring, useMotionFrame } from '../motion/motion';
 import { LegoLightFixture } from '../primitives/LegoLightFixture';
 import { useModuleMotion } from './ModuleShell';
 
-/** Direction the jib faces (towards the free slot) when at rest. */
-const REST_YAW = -1.14;
-const MAST_TOP = 27;
-/** Explode anchors (plates) of the four lattice sections: two lowest share a band. */
-const SECTION_ANCHORS = [10, 10, 17, 24];
+const S = { studs: false };
+/** Mast axis in module space (studs, plates, studs): it stands on the slab, behind the landing pad. */
+export const CRANE_AT: [number, number, number] = [-2, 1, -3];
+/** Lattice sections of 6 plates on a 4-plate footing. */
+const FOOTING = 4;
+const SECTION = 6;
+const MAST_TOP = FOOTING + SECTION * 4;
+/** Direction the jib faces (over the landing pad) when at rest. */
+const REST_YAW = -1.03;
+/** Underside of the jib's lower chords, above the slewing ring. */
+const JIB_Y = 3;
 
-/** Ballasted base and lattice mast, built section by section. */
-const MAST = moc((m) => {
-  m.hold(2).step(1).box(-1, 0, -1.5, 4, 1, 3, C.gunmetal);
-  m.step(2).box(1.2, 1, -1.5, 1.6, 2, 3, C.darkGray).tile(1.2, 3, -1.5, 1.6, 3, C.yellow);
-  m.box(-0.8, 1, -0.8, 1.6, 1, 1.6, C.black, { studs: false });
-  for (let section = 0; section < 4; section++) {
-    const y = 2 + section * 6;
-    // Lower two sections share a band, then one band per upper section.
-    const lattice = m.hold(SECTION_ANCHORS[section]).step(3 + section);
-    for (const x of [-0.6, 0.6]) {
-      for (const z of [-0.6, 0.6]) lattice.bar([x, y, z], [x, y + 6, z], C.yellow, { radius: 0.022 });
-    }
-    const flip = section % 2 ? 1 : -1;
-    for (const z of [-0.6, 0.6]) lattice.bar([-0.6 * flip, y, z], [0.6 * flip, y + 6, z], C.yellow, { radius: 0.012 });
-    for (const x of [-0.6, 0.6]) lattice.bar([x, y, -0.6 * flip], [x, y + 6, 0.6 * flip], C.yellow, { radius: 0.012 });
-    lattice.box(-0.75, y + 5.6, -0.75, 1.5, 0.6, 1.5, C.gunmetal, { studs: false });
+/** Square Technic lattice: four legs, crossed braces and a collar plate that closes the section. */
+function lattice(m: Moc, index: number) {
+  const y = FOOTING + index * SECTION;
+  const top = y + SECTION - 1;
+  const flip = index % 2 ? 1 : -1;
+  for (const x of [-0.75, 0.75]) for (const z of [-0.75, 0.75]) m.bar([x, y, z], [x, top, z], C.yellow, { radius: 0.028 });
+  for (const side of [-0.75, 0.75]) {
+    m.bar([-0.75 * flip, y, side], [0.75 * flip, top, side], C.yellow, { radius: 0.014 });
+    m.bar([side, y, -0.75 * flip], [side, top, 0.75 * flip], C.yellow, { radius: 0.014 });
   }
-  // Access ladder: each stretch travels with the lattice section it is bolted to.
-  const sectionAt = (y: number) => Math.min(3, Math.floor((y - 2) / 6));
-  for (const x of [-0.3, 0.3]) {
-    for (let section = 0; section < 4; section++) {
-      m.hold(SECTION_ANCHORS[section]).step(7).bar([x, 2 + section * 6, 0.95], [x, 2 + (section + 1) * 6, 0.95], C.pearl, { finish: 'metal', radius: 0.01 });
-    }
-  }
-  for (let rung = 0; rung < 11; rung++) {
-    const y = 3 + rung * 2;
-    m.hold(SECTION_ANCHORS[sectionAt(y)]).step(7).bar([-0.3, y, 0.95], [0.3, y, 0.95], C.pearl, { finish: 'metal', radius: 0.008 });
-  }
-  m.hold(SECTION_ANCHORS[3]).step(7).round(-1, MAST_TOP - 1, -1, 2, 1, C.black, { studs: false });
-}, { bands: 4, liftScale: 0.75 });
+  m.box(-1, top, -1, 2, 1, 2, index % 2 ? C.gunmetal : C.yellow, S);
+}
 
-/** Rotating head: cab, jib, counter-jib with stacked weights and tie rods. */
-const HEAD = moc((m) => {
-  // The slewing head, jib and counter-jib travel as one rigid sub-assembly.
-  m.hold(1).step(8).round(-1.1, 0, -1.1, 2.2, 1, C.pearl, { finish: 'metal', studs: false });
-  m.box(-1, 1, -0.8, 2, 1, 1.6, C.yellow, { studs: false });
-  // Cab with glazing.
-  m.step(9).box(-0.6, 0.4, 0.8, 1.6, 1.2, 1.6, C.yellow, { studs: false });
-  m.box(-0.6, 1.6, 0.8, 0.25, 3.4, 1.6, C.yellow, { studs: false }).box(-0.35, 1.6, 0.9, 1.35, 3.4, 1.45, C.transBlue, { finish: 'trans', studs: false });
-  m.tile(-0.7, 5, 0.75, 1.8, 1.7, C.black);
-  // Jib: two top chords, one bottom chord, zig-zag web.
-  m.step(10);
-  for (const z of [-0.35, 0.35]) m.bar([0, 6, z], [8.2, 4.8, z], C.yellow, { radius: 0.022 });
-  m.bar([0, 2, 0], [8.2, 3.4, 0], C.yellow, { radius: 0.026 });
-  for (let index = 0; index < 8; index++) {
-    const x = 0.2 + index;
-    for (const z of [-0.35, 0.35]) {
-      m.bar([x, 2 + x * 0.17, 0], [x + 0.5, 6 - x * 0.146, z], C.yellow, { radius: 0.01 });
-      m.bar([x + 0.5, 6 - x * 0.146, z], [x + 1, 2.2 + x * 0.17, 0], C.yellow, { radius: 0.01 });
-    }
-  }
-  m.tile(8, 3.2, -0.45, 0.5, 0.9, C.red, {}, 1.8);
-  // Counter-jib and ballast.
-  m.step(11).box(-3.6, 2.4, -0.5, 2.6, 0.8, 1, C.yellow, { studs: false });
-  m.box(-3.6, 3.2, -0.8, 0.8, 3, 1.6, C.darkGray, { studs: false }).box(-2.7, 3.2, -0.8, 0.8, 3, 1.6, C.gray, { studs: false });
-  // Apex and stays.
-  m.step(12).bar([-0.4, 2, 0], [0, 11, 0], C.yellow, { radius: 0.028 }).bar([0.5, 2, 0], [0, 11, 0], C.yellow, { radius: 0.028 });
-  m.bar([0, 11, 0], [6.4, 5.1, 0], C.gunmetal, { radius: 0.008 }).bar([0, 11, 0], [-3.2, 6, 0], C.gunmetal, { radius: 0.008 });
+/** Ballasted footing and the two lower sections. */
+export const MAST_LOWER = moc((m) => {
+  m.step(1).box(-2, 0, -2, 4, 1, 4, C.gunmetal);
+  m.step(2).box(-2, 1, -2, 1, 2, 4, C.darkGray, S).box(1, 1, -2, 1, 2, 4, C.darkGray, S);
+  m.box(-1, 1, -1, 2, 2, 2, C.black, S).box(-1, 3, -1, 2, 1, 2, C.gunmetal, S);
+  m.step(3);
+  for (const x of [-2, 1]) m.tile(x, 3, -2, 1, 4, C.yellow);
+  lattice(m.step(4), 0);
+  lattice(m.step(5), 1);
 });
 
-/** Exploded rise of the layers each sub-assembly stands on. */
-const MAST_LIFT = explodeLift(MAST, MAST_TOP + 1);
-const HEAD_LIFT = explodeLift(HEAD, 1);
+export const MAST_UPPER = moc((m) => {
+  lattice(m.step(6), 2);
+  lattice(m.step(7), 3);
+});
+
+/** Slewing platform: cab, A-frame, triangular jib and counter-jib with ballast. */
+const HEAD = moc((m) => {
+  m.step(8).round(-1.25, 0, -1.25, 2.5, 1, C.pearl, { finish: 'metal', studs: false });
+  m.step(9).box(-2, 1, -1, 4, 1, 2, C.yellow, S);
+  // Cab beside the mast.
+  m.box(-1, 1, 1, 2, 1, 2, C.yellow, S).box(-1, 2, 1, 0.4, 4, 2, C.yellow, S);
+  m.step(10).box(-0.6, 2, 1.1, 1.6, 4, 1.8, C.transBlue, { ...S, finish: 'trans' });
+  m.step(11).tile(-1, 6, 1, 2, 2, C.gunmetal);
+  // Jib: two lower chords, one upper chord and a zig-zag web.
+  m.step(10).box(1, 2, -0.7, 1, 1, 1.4, C.gunmetal, S);
+  for (const z of [-0.5, 0.5]) m.bar([1, JIB_Y + 0.4, z], [9, JIB_Y + 0.4, z], C.yellow, { radius: 0.026 });
+  m.bar([0, JIB_Y + 4.4, 0], [8.5, JIB_Y + 2.6, 0], C.yellow, { radius: 0.026 });
+  const crown = (x: number) => JIB_Y + 4.4 - x * 0.212;
+  for (let x = 1; x < 8; x++) {
+    for (const z of [-0.5, 0.5]) {
+      m.bar([x, JIB_Y + 0.4, z], [x + 0.5, crown(x + 0.5), 0], C.yellow, { radius: 0.012 });
+      m.bar([x + 0.5, crown(x + 0.5), 0], [x + 1, JIB_Y + 0.4, z], C.yellow, { radius: 0.012 });
+    }
+  }
+  m.box(8.5, JIB_Y, -0.75, 0.5, 3, 1.5, C.red, S);
+  // Counter-jib and ballast.
+  m.step(11).box(-5, 1, -0.5, 3, 1, 1, C.yellow, S);
+  m.step(12).box(-5, 2, -1, 1, 4, 2, C.darkGray, S).box(-4, 2, -1, 1, 4, 2, C.gray, S);
+  // A-frame and stays.
+  for (const x of [-1, 1]) m.step(11).bar([x, 2, 0], [0, 11, 0], C.yellow, { radius: 0.03 });
+  m.step(12).box(-0.5, 11, -0.5, 1, 1, 1, C.gunmetal, S);
+  m.bar([0, 11, 0], [6.5, crown(6.5), 0], C.gunmetal, { radius: 0.01 }).bar([0, 11, 0], [-4, 6, 0], C.gunmetal, { radius: 0.01 });
+});
 
 const TROLLEY = moc((m) => {
-  m.box(-0.55, -0.4, -0.55, 1.1, 1, 1.1, C.black, { studs: false });
-  for (const x of [-0.45, 0.45]) m.disc(x, 0.6, 0.6, 0.4, 0.15, C.pearl, { finish: 'metal' });
+  m.box(-0.6, -1, -0.7, 1.2, 1, 1.4, C.gunmetal, S);
+  for (const x of [-0.35, 0.35]) m.disc(x, -0.4, 0.76, 0.42, 0.12, C.lightGray, { finish: 'chrome' });
 });
 
+const HOOK_LOAD = 6.2;
+/** Hook block, eye and the brick it carries (origin at the end of the cable). */
 const HOOK = moc((m) => {
-  m.box(-0.45, -1.6, -0.35, 0.9, 1.6, 0.7, C.yellow, { studs: false }).tile(-0.45, -2, -0.35, 0.9, 0.7, C.black);
-  m.ring(0, -3.1, 0, 0.7, C.lightGray, { finish: 'chrome', radius: 0.016 });
-  for (const x of [-0.9, 0.9]) m.bar([0, -3.8, 0], [x, -6.6, 0], C.gunmetal, { radius: 0.007 });
-  m.box(-1, -9.6, -0.5, 2, 3, 1, C.blue);
+  m.box(-0.45, -1.4, -0.35, 0.9, 1.4, 0.7, C.yellow, S).ring(0, -2.1, 0, 0.55, C.lightGray, { finish: 'chrome', radius: 0.016 });
+  for (const x of [-0.8, 0.8]) m.bar([0, -2.7, 0], [x, -HOOK_LOAD + 1.9, 0], C.gunmetal, { radius: 0.008 });
+  m.box(-1, -HOOK_LOAD - 1, -0.5, 2, 3, 1, C.azure);
 });
 
-export function ExpansionCrane({ position }: { position: Vec3Tuple }) {
+const HEAD_Y = CRANE_AT[1] + MAST_TOP;
+/** Space swept by the slewing head and, over the pad, by its load. */
+export const HEAD_VOLUMES: Volume[] = [
+  [CRANE_AT[0] - 5, HEAD_Y, CRANE_AT[2] - 5, CRANE_AT[0] + 3, HEAD_Y + 14, CRANE_AT[2] + 3],
+  [-1, HEAD_Y - 14, -0.5, 4, HEAD_Y + 6, 5],
+];
+
+export function CraneHead() {
   const motion = useModuleMotion();
   const turntable = useRef<Group>(null);
   const trolley = useRef<Group>(null);
@@ -106,9 +115,9 @@ export function ExpansionCrane({ position }: { position: Vec3Tuple }) {
     const active = !reduced && Math.max(motion.hover, motion.select) > 0.5;
     const job = reduced ? 0 : Math.floor(time / (active ? 1.6 : 4.5)) % 4;
     const previousVelocity = yaw.velocity + reach.velocity * 0.12;
-    stepSpring(yaw, REST_YAW + [0, 0.32, 0.32, -0.12][job], delta, 14, 6.5);
-    stepSpring(reach, [6.6, 6.6, 4.4, 5.4][job], delta, 24, 8.5);
-    stepSpring(length, active ? [6, 4, 7, 3][job] : [3.2, 3.2, 4.4, 3.2][job], delta, 40, 10);
+    stepSpring(yaw, REST_YAW + (job === 0 ? 0 : job === 3 ? -0.12 : 0.22), delta, 14, 6.5);
+    stepSpring(reach, job === 2 ? 4.8 : job === 3 ? 5.4 : 6.2, delta, 24, 8.5);
+    stepSpring(length, active ? (job === 2 ? 6 : job === 0 ? 5 : 3) : job === 2 ? 4 : 3, delta, 40, 10);
     swing.velocity -= (yaw.velocity + reach.velocity * 0.12 - previousVelocity) * 0.35;
     stepSpring(swing, 0, delta, 26, 1.6);
     if (turntable.current) turntable.current.rotation.y = yaw.value;
@@ -116,35 +125,32 @@ export function ExpansionCrane({ position }: { position: Vec3Tuple }) {
     const drop = length.value * PLATE;
     if (cable.current) {
       cable.current.scale.y = drop;
-      cable.current.position.y = -drop / 2;
+      cable.current.position.y = -PLATE - drop / 2;
     }
     if (hoist.current) {
-      hoist.current.position.y = -drop;
+      hoist.current.position.y = -PLATE - drop;
       hoist.current.rotation.z = swing.value;
     }
   });
 
   return (
-    <group position={position}>
-      <Build pieces={MAST} />
-      <Snap step={8} position={[0, MAST_TOP * PLATE, 0]} drop={1} lift={MAST_LIFT}>
-        <group ref={turntable} rotation-y={REST_YAW}>
-          <Build pieces={HEAD} />
-          <Snap step={12} lift={HEAD_LIFT}>
-            <LegoLightFixture variant="stud" position={[0, 11 * PLATE, 0]} scale={0.6} />
-            <group ref={trolley} position={[6 * U, 2.4 * PLATE, 0]}>
-              <Build pieces={TROLLEY} />
-              <mesh ref={cable} castShadow>
-                <cylinderGeometry args={[0.006, 0.006, 1, 6]} />
-                <meshStandardMaterial color="#59616d" metalness={0.8} roughness={0.35} />
-              </mesh>
-              <group ref={hoist}>
-                <Build pieces={HOOK} />
-              </group>
+    <Snap step={8} position={[0, MAST_TOP * PLATE, 0]} drop={1}>
+      <group ref={turntable} rotation-y={REST_YAW}>
+        <Build pieces={HEAD} rigid />
+        <Snap step={13}>
+          <LegoLightFixture variant="stud" position={[0, 12 * PLATE, 0]} scale={0.6} />
+          <group ref={trolley} position={[6 * U, JIB_Y * PLATE, 0]}>
+            <Build pieces={TROLLEY} rigid />
+            <mesh ref={cable} castShadow>
+              <cylinderGeometry args={[0.007, 0.007, 1, 6]} />
+              <meshStandardMaterial color="#59616d" metalness={0.8} roughness={0.35} />
+            </mesh>
+            <group ref={hoist}>
+              <Build pieces={HOOK} rigid />
             </group>
-          </Snap>
-        </group>
-      </Snap>
-    </group>
+          </group>
+        </Snap>
+      </group>
+    </Snap>
   );
 }
