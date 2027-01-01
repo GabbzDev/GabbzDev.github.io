@@ -110,7 +110,7 @@ Todos os projetos são módulos encaixáveis em uma única construção central 
   2. `05/2025 – 04/2026` — **Diretor de Projetos @ LASETE (Liga Acadêmica de Segurança):** Coordenação de escopos, cronogramas e entregas, organização de iniciativas de cibersegurança/hacking ético e ministração de oficinas técnicas.
   3. `02/2026 – Atual` — **Professor de Programação em Lua @ Kodland (Remoto):** Aulas online de programação e criação de jogos no Roblox Studio (lógica, estruturas de dados, POO, cliente-servidor em Lua), revisão de código e apoio em depuração.
 - Contato:
-  - E-mail: `gabriel05gcs@outlook.com`
+  - E-mail: `gabrielgcs.dev@gmail.com`
   - LinkedIn: `https://linkedin.com/in/gabriel-castro-de-sousa-b47896268`
   - GitHub: `https://github.com/GabbzDev`
   - WhatsApp/Telefone: `(98) 98811-7133`

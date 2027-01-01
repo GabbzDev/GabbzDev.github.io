@@ -193,7 +193,7 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
     },
     step1: {
       badge: 'PORTFÓLIO 3D INTERATIVO • ENGENHARIA DE SOFTWARE',
-      availability: 'Disponível para oportunidades — Remoto / Híbrido / Presencial',
+      availability: 'Disponível para oportunidades • Remoto / Híbrido / Presencial',
       title: 'CONSTRUINDO SOFTWARE, BLOCO POR BLOCO.',
       subtitle: 'Gabriel Castro de Sousa • Desenvolvedor de Software',
       description:
@@ -440,7 +440,7 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
     },
     step1: {
       badge: 'INTERACTIVE 3D PORTFOLIO • SOFTWARE ENGINEERING',
-      availability: 'Open to opportunities — Remote / Hybrid / On-site',
+      availability: 'Open to opportunities • Remote / Hybrid / On-site',
       title: 'BUILDING SOFTWARE, BRICK BY BRICK.',
       subtitle: 'Gabriel Castro de Sousa • Software Developer',
       description:

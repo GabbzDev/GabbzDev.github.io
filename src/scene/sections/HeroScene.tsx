@@ -10,7 +10,7 @@ import { Nudge } from '../kit/Nudge';
 import { C } from '../kit/palette';
 import { moc, PLATE, U } from '../kit/pieces';
 import {
-  spring, stepDelay, stepSpring, useAssemblyTime, useMotionFrame,
+  prefersReducedMotion, spring, stepDelay, stepSpring, useAssemblyTime, useMotionFrame,
 } from '../motion/motion';
 import type { AssemblyClock } from '../motion/motion';
 import { HERO_DESK_MODEL_PATH } from '../models/registry';
@@ -253,7 +253,7 @@ function Monitor({ image, yaw, cursor }: { image: Texture; yaw: number; cursor?:
   useFrame(({ clock }, delta) => {
     const brightness = usePortfolioStore.getState().theme === 'dark' ? 1.24 : 1;
     display.current.color.setScalar(MathUtils.damp(display.current.color.r, brightness, 10, delta));
-    if (caret.current) caret.current.visible = clock.elapsedTime % 1.1 < 0.6;
+    if (caret.current) caret.current.visible = prefersReducedMotion() || clock.elapsedTime % 1.1 < 0.6;
   });
   return (
     <group rotation-y={yaw}>
