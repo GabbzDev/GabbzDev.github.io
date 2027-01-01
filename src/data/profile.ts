@@ -102,7 +102,7 @@ export const PROFILE: ProfileData = {
     { name: 'Espanhol', level: 'Avançado' },
   ],
   contact: {
-    email: 'gabriel05gcs@outlook.com',
+    email: 'gabrielgcs.dev@gmail.com',
     linkedinUrl: 'https://linkedin.com/in/gabriel-castro-de-sousa-b47896268',
     githubUrl: 'https://github.com/GabbzDev',
     githubHandle: 'GabbzDev',

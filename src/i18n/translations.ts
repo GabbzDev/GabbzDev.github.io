@@ -264,21 +264,21 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       projects: {
         'portable-penguin': {
           title: 'Portable Penguin',
-          role: 'Engenharia de sistemas Linux',
-          stack: ['Fedora', 'OverlayFS', 'LUKS2', 'SELinux', 'Btrfs', 'KDE Wayland', 'Shell Script'],
+          role: 'Workstation Linux Portátil • Engenharia de Sistemas',
+          stack: ['Fedora', 'Dracut / OverlayFS', 'LUKS2 & SELinux', 'Btrfs', 'KDE Wayland', 'Shell Script', 'Python', 'CI / Bats'],
           summary:
-            'Ambiente Fedora portátil que roda em RAM via OverlayFS e continua fluido em USB 2.0.',
+            'Workstation dev completa (Fedora + KDE Wayland) rodando em RAM via USB 2.0, preparada para GPUs NVIDIA e AMD com segurança endurecida e ricing modular.',
           highlights: [
-            'OverlayFS em RAM reduz a dependência do pendrive e mantém o sistema fluido em USB 2.0',
-            'Disco criptografado com LUKS2 e SELinux em modo Enforcing',
-            'Persistência defensiva em Btrfs, separada da camada volátil em RAM',
-            'Ambiente KDE Wayland configurado por automação em Shell Script',
+            'Supera o gargalo de distros live e USB lento rodando o desktop completo em RAM via módulo dracut próprio (95ramoverlay) fail-closed.',
+            'Preparada para arquiteturas NVIDIA e AMD sob KDE Wayland, contornando instabilidades comuns de interfaces Linux com placas NVIDIA.',
+            'Visual modular com fonte única de paletas (theme.conf) e gerador determinístico em Python para temas, SVGs e layouts, permitindo ricing individual por usuário.',
+            'Persistência defensiva em Btrfs com backups GPG criptografados, guardas anti-corrupção, CLI unificada (penguin), 66 testes Bats e CI (ShellCheck, Ruff, Gitleaks).',
           ],
           metrics: [
-            { label: 'Execução', value: 'Fedora em RAM (OverlayFS)' },
-            { label: 'Segurança', value: 'LUKS2 + SELinux Enforcing' },
-            { label: 'Persistência', value: 'Btrfs defensivo' },
-            { label: 'Ambiente', value: 'KDE Wayland automatizado' },
+            { label: 'Execução & Boot', value: 'RAM OverlayFS (Dracut fail-closed)' },
+            { label: 'Hardware & GPU', value: 'Arquiteturas NVIDIA e AMD (Wayland)' },
+            { label: 'Ricing Modular', value: 'theme.conf + gerador Python de temas/SVGs' },
+            { label: 'Segurança & CI', value: 'LUKS2, SELinux, GPG, 66 testes Bats' },
           ],
         },
         'auto-cut-pipeline': {
@@ -511,21 +511,21 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       projects: {
         'portable-penguin': {
           title: 'Portable Penguin',
-          role: 'Linux systems engineering',
-          stack: ['Fedora', 'OverlayFS', 'LUKS2', 'SELinux', 'Btrfs', 'KDE Wayland', 'Shell Script'],
+          role: 'Portable Linux Workstation • Systems Engineering',
+          stack: ['Fedora', 'Dracut / OverlayFS', 'LUKS2 & SELinux', 'Btrfs', 'KDE Wayland', 'Shell Script', 'Python', 'CI / Bats'],
           summary:
-            'Portable Fedora environment that runs in RAM through OverlayFS and stays responsive on USB 2.0.',
+            'Full dev workstation (Fedora + KDE Wayland) running in RAM from USB 2.0, built for NVIDIA and AMD GPUs with hardened security and modular ricing.',
           highlights: [
-            'OverlayFS in RAM reduces reliance on the USB drive and keeps the system responsive on USB 2.0',
-            'LUKS2 disk encryption with SELinux in Enforcing mode',
-            'Defensive Btrfs persistence, kept separate from the volatile RAM layer',
-            'KDE Wayland environment set up through Shell Script automation',
+            'Overcomes live-distro and slow-USB bottlenecks by running a full desktop in RAM through a custom fail-closed dracut module (95ramoverlay).',
+            'Built to run cleanly across both NVIDIA and AMD architectures on KDE Wayland, addressing common Linux desktop stability issues on NVIDIA GPUs.',
+            'Modular visual architecture powered by a single-source theme.conf and deterministic Python generator for palettes, SVGs, and layouts, enabling individual user ricing.',
+            'Defensive Btrfs persistence with encrypted GPG backups, anti-corruption guards, unified CLI (penguin), 66 Bats tests, and CI (ShellCheck, Ruff, Gitleaks).',
           ],
           metrics: [
-            { label: 'Runtime', value: 'Fedora in RAM (OverlayFS)' },
-            { label: 'Security', value: 'LUKS2 + SELinux Enforcing' },
-            { label: 'Persistence', value: 'Defensive Btrfs' },
-            { label: 'Environment', value: 'Automated KDE Wayland' },
+            { label: 'Execution & Boot', value: 'RAM OverlayFS (fail-closed Dracut)' },
+            { label: 'Hardware & GPU', value: 'NVIDIA & AMD architectures (Wayland)' },
+            { label: 'Modular Ricing', value: 'theme.conf + Python theme/SVG generator' },
+            { label: 'Security & CI', value: 'LUKS2, SELinux, GPG, 66 Bats tests' },
           ],
         },
         'auto-cut-pipeline': {
