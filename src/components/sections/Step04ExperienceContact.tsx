@@ -5,9 +5,9 @@ import { Download, Github, Linkedin, Mail, MessageCircle, Send } from 'lucide-re
 import { EXPERIENCES } from '../../data/experience';
 import { PROFILE } from '../../data/profile';
 import { useTranslations } from '../../i18n/useTranslations';
-import { CV_URL } from '../layout/FixedHeader';
+import { useCv } from '../layout/FixedHeader';
 import { LegoButton } from '../layout/LegoButton';
-import { StageControlButton } from '../layout/StageControlButton';
+import { StageToolbar } from '../layout/StageToolbar';
 
 const contact = PROFILE.contact;
 const mailAddress = 'mailto:' + contact.email;
@@ -20,6 +20,7 @@ function ContactCard() {
   const [feedback, setFeedback] = useState<Feedback>({ kind: 'idle' });
   const { step4 } = useTranslations();
   const copy = step4.contact;
+  const cv = useCv();
 
   const contactLinks = [
     { label: copy.emailChannel, href: mailAddress, icon: Mail },
@@ -120,7 +121,7 @@ function ContactCard() {
             <Send size={15} aria-hidden="true" />
             {feedback.kind === 'sending' ? copy.submitSending : copy.submitIdle}
           </LegoButton>
-          <LegoButton href={CV_URL} download>
+          <LegoButton href={cv.href} download={cv.fileName} aria-label={copy.downloadFullCvAria}>
             <Download size={15} aria-hidden="true" /> {copy.downloadFullCv}
           </LegoButton>
         </div>
@@ -162,7 +163,7 @@ function ContactCard() {
 export function Step04ExperienceContact() {
   const timelineRef = useRef<HTMLOListElement>(null);
   const lineRef = useRef<HTMLSpanElement>(null);
-  const { step4 } = useTranslations();
+  const { common, step4 } = useTranslations();
 
   useEffect(() => {
     const motion = gsap.matchMedia();
@@ -190,30 +191,32 @@ export function Step04ExperienceContact() {
 
         <div className="mx-auto mt-5 flex max-w-2xl flex-col items-center">
           <div data-stage-window className="stage-window w-full max-lg:h-[clamp(280px,52svh,400px)]" />
-          <div className="flex justify-center gap-4">
-            <StageControlButton control="orbit" />
-            <StageControlButton control="reset" />
-          </div>
+          <StageToolbar label={common.toolbar.timelineLabel} hint={common.toolbar.hint} className="mt-2" />
         </div>
 
-        <div className="mx-auto mt-12 max-w-5xl lg:mt-16">
+        <div className="mx-auto mt-12 max-w-3xl lg:mt-16">
           <h3 id="timeline-title" className="card-title text-center">{step4.timelineTitle}</h3>
-          <div className="relative mt-7">
-            <div aria-hidden="true" className="absolute top-3 bottom-0 left-2.5 w-0.5 -translate-x-1/2 rounded-full bg-border-subtle lg:left-1/2">
-              <span ref={lineRef} className="block h-full w-full origin-top rounded-full bg-lego-yellow" />
+          <div className="relative mt-8">
+            <div aria-hidden="true" className="absolute top-2 bottom-0 left-3 w-px -translate-x-1/2 bg-border-strong sm:left-[172px]">
+              <span ref={lineRef} className="block h-full w-full origin-top bg-lego-yellow" />
             </div>
-            <ol ref={timelineRef} aria-labelledby="timeline-title" className="grid gap-5 lg:gap-4">
+            <ol ref={timelineRef} aria-labelledby="timeline-title">
               {EXPERIENCES.map((item) => {
                 const expId = item.id as keyof typeof step4.experiences;
                 const localized = step4.experiences[expId];
                 return (
-                  <li key={item.id} className="relative grid grid-cols-[40px_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)]">
-                    <span aria-hidden="true" className="absolute top-3 left-2.5 size-4 -translate-x-1/2 rounded-full border-[3px] border-panel bg-lego-yellow shadow-[0_0_0_1px_var(--accent-edge)] lg:left-1/2" />
-                    <article className={'studio-card col-start-2 lg:row-start-1 ' + (item.side === 'left' ? 'lg:col-start-1' : 'lg:col-start-3')}>
-                      <p className="text-xs tabular-nums text-ink-secondary">{localized.period}</p>
-                      <h4 className="mt-1.5 text-lg font-extrabold">{localized.role}</h4>
-                      <p className="mt-0.5 text-sm font-semibold">{localized.organization}{localized.location && ' · ' + localized.location}</p>
+                  <li key={item.id} className="relative grid grid-cols-[24px_minmax(0,1fr)] gap-x-3 pb-10 last:pb-0 sm:grid-cols-[144px_24px_minmax(0,1fr)] sm:gap-x-4">
+                    <span aria-hidden="true" className="col-start-1 row-start-1 mt-0.5 size-3.5 justify-self-center rounded-sm border-2 border-surface bg-lego-yellow shadow-[0_0_0_1px_var(--accent-edge)] sm:col-start-2" />
+                    <p className="col-start-2 row-start-1 font-mono text-xs font-semibold leading-[18px] tabular-nums text-ink-secondary sm:col-start-1 sm:text-right">{localized.period}</p>
+                    <article className="col-start-2 mt-2 min-w-0 sm:col-start-3 sm:row-start-1 sm:mt-0">
+                      <h4 className="text-xl font-extrabold leading-snug">{localized.role}</h4>
+                      <p className="mt-1 text-sm font-semibold">{localized.organization}{localized.location && ' · ' + localized.location}</p>
                       <p className="mt-3 text-sm leading-relaxed text-ink-secondary">{localized.summary}</p>
+                      <ul aria-label={step4.technologiesLabel} className="mt-4 flex flex-wrap gap-2">
+                        {item.technologies.map((technology) => (
+                          <li key={technology} className="tech-chip text-ink-secondary">{step4.technologyLabels[technology] ?? technology}</li>
+                        ))}
+                      </ul>
                     </article>
                   </li>
                 );

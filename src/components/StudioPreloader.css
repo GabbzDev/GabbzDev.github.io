@@ -11,8 +11,8 @@ body:has(.studio-preloader) {
   position: relative;
   width: var(--brick-size);
   height: calc(var(--brick-size) + 2 * var(--brick-rise));
-  animation: studio-stack-exit 1900ms infinite;
-  will-change: transform, opacity;
+  /* Starts after the bricks land, only seen when the scene takes longer to load. */
+  animation: studio-stack-pulse 1200ms ease-in-out 450ms infinite;
 }
 
 .studio-preloader-brick {
@@ -21,113 +21,47 @@ body:has(.studio-preloader) {
   width: var(--brick-size);
   height: var(--brick-size);
   transform-origin: 50% 85%;
-  animation-duration: 1900ms;
-  animation-iteration-count: infinite;
+  animation: studio-brick-drop 240ms both;
   will-change: transform, opacity;
 }
 
 .studio-preloader-brick--base {
   top: calc(2 * var(--brick-rise));
-  animation-name: studio-brick-base;
 }
 
 .studio-preloader-brick--middle {
   top: calc(1 * var(--brick-rise));
-  animation-name: studio-brick-middle;
+  animation-delay: 80ms;
 }
 
 .studio-preloader-brick--top {
   top: 0;
-  animation-name: studio-brick-top;
+  animation-delay: 160ms;
 }
 
-@keyframes studio-brick-base {
+@keyframes studio-brick-drop {
   0% {
     opacity: 0;
-    transform: translateY(-40px) scale(0.86, 1.18);
-  }
-
-  6% {
-    opacity: 1;
-    transform: translateY(-29px) scale(0.86, 1.18);
+    transform: translateY(-40px) scale(0.9, 1.12);
     animation-timing-function: cubic-bezier(0.42, 0, 0.85, 0.55);
   }
 
-  24% {
-    transform: translateY(0) scale(1.20, 0.78);
-    animation-timing-function: cubic-bezier(0.22, 1.4, 0.36, 1);
+  25% { opacity: 1; }
+
+  60% {
+    transform: translateY(0) scale(1.12, 0.86);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  30% {
-    transform: scale(0.96, 1.05);
-    animation-timing-function: cubic-bezier(0.22, 1.4, 0.36, 1);
-  }
-
-  36%, 100% { opacity: 1; transform: scale(1, 1); }
-}
-
-@keyframes studio-brick-middle {
-  0%, 14% {
-    opacity: 0;
-    transform: translateY(-40px) scale(0.86, 1.18);
-  }
-
-  20% {
-    opacity: 1;
-    transform: translateY(-29px) scale(0.86, 1.18);
-    animation-timing-function: cubic-bezier(0.42, 0, 0.85, 0.55);
-  }
-
-  38% {
-    transform: translateY(0) scale(1.20, 0.78);
-    animation-timing-function: cubic-bezier(0.22, 1.4, 0.36, 1);
-  }
-
-  44% {
-    transform: scale(0.96, 1.05);
-    animation-timing-function: cubic-bezier(0.22, 1.4, 0.36, 1);
-  }
-
-  50%, 100% { opacity: 1; transform: scale(1, 1); }
-}
-
-@keyframes studio-brick-top {
-  0%, 28% {
-    opacity: 0;
-    transform: translateY(-40px) scale(0.86, 1.18);
-  }
-
-  34% {
-    opacity: 1;
-    transform: translateY(-29px) scale(0.86, 1.18);
-    animation-timing-function: cubic-bezier(0.42, 0, 0.85, 0.55);
-  }
-
-  52% {
-    transform: translateY(0) scale(1.20, 0.78);
-    animation-timing-function: cubic-bezier(0.22, 1.4, 0.36, 1);
-  }
-
-  58% {
-    transform: scale(0.96, 1.05);
-    animation-timing-function: cubic-bezier(0.22, 1.4, 0.36, 1);
-  }
-
-  64%, 100% { opacity: 1; transform: scale(1, 1); }
-}
-
-@keyframes studio-stack-exit {
-  0%, 77% { opacity: 1; transform: translateY(0) scale(1); }
-  80% { opacity: 1; transform: translateY(-2px) scale(1.035); }
-  88%, 100% { opacity: 0; transform: translateY(18px) scale(0.92); }
+  100% { opacity: 1; transform: none; }
 }
 
 @keyframes studio-stack-pulse {
-  0%, 100% { opacity: 0.72; }
-  50% { opacity: 1; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .studio-preloader-stack,
   .studio-preloader-brick { animation: none; }
-  .studio-preloader-stack { animation: studio-stack-pulse 1900ms ease-in-out infinite; }
 }

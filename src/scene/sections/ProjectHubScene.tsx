@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import type { Group } from 'three';
 import type { ThreeElements } from '@react-three/fiber';
-import { PROJECTS } from '../../data/projects';
+import { HUB_MODULES } from '../../data/projects';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { AutoCutModule } from '../modules/AutoCutModule';
 import { ExpansionSlotModule } from '../modules/ExpansionSlotModule';
@@ -26,7 +26,7 @@ const MODULE_BUILDERS: Record<string, ComponentType<ModuleProps>> = {
   'expansion-slot': ExpansionSlotModule,
 };
 
-const colorOf = (id: string) => PROJECTS.find((project) => project.id === id)?.color ?? C.lightGray;
+const colorOf = (id: string) => HUB_MODULES.find((project) => project.id === id)?.color ?? C.lightGray;
 /** Sector colours by quarter: +x, +z (front), -x, -z (back). */
 const SECTORS = ['smp-combat-system', 'portable-penguin', 'expansion-slot', 'auto-cut-pipeline'].map(colorOf);
 SECTORS[2] = C.yellow;
@@ -94,7 +94,7 @@ export function ProjectHubScene(props: ThreeElements['group']) {
         />
         <Build pieces={MARKINGS} rigid />
       </group>
-      {PROJECTS.map((project, order) => {
+      {HUB_MODULES.map((project, order) => {
         const Module = MODULE_BUILDERS[project.id] ?? GenericModule;
         const procedural = <Module project={project} />;
         return (

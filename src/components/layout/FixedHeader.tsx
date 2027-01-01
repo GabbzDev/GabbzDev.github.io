@@ -9,7 +9,11 @@ import type { Locale } from '../../store/usePortfolioStore';
 import { LegoBrickIcon } from '../LegoBrickIcon';
 import { LegoButton } from './LegoButton';
 
-export const CV_URL = import.meta.env.BASE_URL + PROFILE.cvFileName;
+/** CV of the active language: link target and the name it is saved under. */
+export function useCv() {
+  const fileName = PROFILE.cvFileNames[usePortfolioStore((state) => state.locale)];
+  return { href: import.meta.env.BASE_URL + fileName, fileName };
+}
 
 type Props = { activeAnchor: SectionAnchor; navigate: Navigate };
 
@@ -100,6 +104,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const t = useTranslations();
+  const cv = useCv();
 
   return (
     <header
@@ -143,7 +148,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
         <div className="hidden items-center gap-3 justify-self-end lg:flex">
           <LocaleSwitch />
           <ThemeSwitch />
-          <LegoButton href={CV_URL} download variant="primary">
+          <LegoButton href={cv.href} download={cv.fileName} aria-label={t.header.downloadCvAria} className="whitespace-nowrap">
             <Download size={15} aria-hidden="true" /> {t.header.downloadCv}
           </LegoButton>
         </div>
@@ -185,7 +190,7 @@ export function FixedHeader({ activeAnchor, navigate }: Props) {
             {t.header.nav[id]}
           </a>
         ))}
-        <LegoButton href={CV_URL} download variant="primary" className="mt-4 w-full">
+        <LegoButton href={cv.href} download={cv.fileName} aria-label={t.header.downloadCvAria} className="mt-4 w-full">
           <Download size={15} aria-hidden="true" /> {t.header.downloadCv}
         </LegoButton>
       </nav>

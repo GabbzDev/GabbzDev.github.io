@@ -1,5 +1,5 @@
 import type { CourseEntry, EducationEntry, LanguageSkill } from '../data/profile';
-import type { ProjectMetric } from '../data/projects';
+import type { Project, ProjectId } from '../data/projects';
 import type { StackLayerId } from '../data/stack';
 import type { SectionAnchor } from '../hooks/useScrollSync';
 import type { Locale } from './detectLocale';
@@ -10,14 +10,13 @@ export interface LocalizedStackLayer {
 }
 
 export interface LocalizedProjectCopy {
-  code: string;
-  role: string;
   title: string;
-  subtitle: string;
+  role: string;
   stack: string[];
   summary: string;
   highlights: string[];
-  metrics: ProjectMetric[];
+  /** Architecture and technical pillars, one short fact each. */
+  metrics: { label: string; value: string }[];
 }
 
 export interface LocalizedExperienceCopy {
@@ -40,6 +39,9 @@ export interface PortfolioTranslations {
     openMenuAria: string;
     closeMenuAria: string;
     downloadCv: string;
+    /** Accessible names of the CV links: they state the language of the file. */
+    downloadCvAria: string;
+    viewCvAria: string;
     languageSwitchAria: string;
   };
   common: {
@@ -53,8 +55,23 @@ export interface PortfolioTranslations {
       fullView: string;
       focusBlock: string;
     };
+    toolbar: {
+      heroLabel: string;
+      stackLabel: string;
+      projectsLabel: string;
+      timelineLabel: string;
+      hint: string;
+    };
+  };
+  footer: {
+    navAria: string;
+    rights: string;
+    builtWith: string;
+    backToTop: string;
   };
   step1: {
+    badge: string;
+    availability: string;
     title: string;
     subtitle: string;
     description: string;
@@ -74,21 +91,31 @@ export interface PortfolioTranslations {
   step3: {
     title: string;
     specsTitle: string;
+    pillarsTitle: string;
     defaultRole: string;
     defaultHighlights: string[];
     structureTitle: string;
-    moduleLabels: Record<string, string>;
     defaultTitle: string;
     defaultSummary: string;
+    status: Record<Project['status'], string>;
+    privateBadge: string;
+    openSlotBadge: string;
     viewCode: string;
     viewDemo: string;
-    inDevelopment: string;
+    requestDetails: string;
     focusBlock: string;
-    projects: Record<string, LocalizedProjectCopy>;
+    /** `{title}` is replaced with the project title. */
+    mediaAlt: string;
+    /** Texts referenced by `media.altKey` and `media.captionKey` in data/projects.ts. */
+    mediaText: Record<string, string>;
+    projects: Record<ProjectId | 'expansion-slot', LocalizedProjectCopy>;
   };
   step4: {
     title: string;
     timelineTitle: string;
+    technologiesLabel: string;
+    /** Only the tags that differ from the names in data/experience.ts. */
+    technologyLabels: Record<string, string>;
     experiences: Record<'undb-software-house' | 'lasete' | 'kodland', LocalizedExperienceCopy>;
     contactPlacardTitle: string;
     contact: {
@@ -104,6 +131,7 @@ export interface PortfolioTranslations {
       submitIdle: string;
       submitSending: string;
       downloadFullCv: string;
+      downloadFullCvAria: string;
       sentFeedback: string;
       fallbackFeedback: string;
       fallbackLink: string;
@@ -124,8 +152,7 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
     header: {
       nav: {
         inicio: 'Início',
-        sobre: 'Sobre',
-        stack: 'Stack',
+        sobre: 'Sobre & Stack',
         projetos: 'Projetos',
         experiencia: 'Experiência',
         contato: 'Contato',
@@ -135,6 +162,8 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       openMenuAria: 'Abrir menu',
       closeMenuAria: 'Fechar menu',
       downloadCv: 'Baixar CV (PDF)',
+      downloadCvAria: 'Baixar CV (PDF) em português',
+      viewCvAria: 'Ver Currículo em português (PDF, abre em nova aba)',
       languageSwitchAria: 'Alternar idioma entre Português e Inglês',
     },
     common: {
@@ -148,12 +177,27 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
         fullView: 'Visão Completa',
         focusBlock: 'Focar Bloco',
       },
+      toolbar: {
+        heroLabel: 'Controles 3D da apresentação',
+        stackLabel: 'Controles 3D da torre de tecnologias',
+        projectsLabel: 'Controles 3D dos projetos',
+        timelineLabel: 'Controles 3D da trajetória',
+        hint: 'Ative o Orbit 360° para girar a cena.',
+      },
+    },
+    footer: {
+      navAria: 'Links do rodapé',
+      rights: 'Todos os direitos reservados.',
+      builtWith: 'Feito com React, TypeScript, Three.js e Vite.',
+      backToTop: 'Voltar ao topo',
     },
     step1: {
+      badge: 'PORTFÓLIO 3D INTERATIVO • ENGENHARIA DE SOFTWARE',
+      availability: 'Disponível para oportunidades — Remoto / Híbrido / Presencial',
       title: 'CONSTRUINDO SOFTWARE, BLOCO POR BLOCO.',
       subtitle: 'Gabriel Castro de Sousa • Desenvolvedor de Software',
       description:
-        'Perfil generalista unindo desenvolvimento web, sistemas Linux, automação e mundos 3D — role a página para montar a estrutura em tempo real.',
+        'Desenvolvimento web, sistemas Linux, automação e ambientes 3D aplicados a projetos reais. Role a página para explorar minha stack e meus projetos.',
       primaryCta: 'Explorar Construção',
       secondaryCta: 'Ver Currículo',
     },
@@ -197,57 +241,56 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
     },
     step3: {
       title: 'PROJETOS EM DESTAQUE',
-      specsTitle: 'ESPECIFICAÇÕES DO BLOCO',
-      defaultRole: 'Base modular com três projetos',
+      specsTitle: 'DECISÕES TÉCNICAS',
+      pillarsTitle: 'ARQUITETURA & PILARES',
+      defaultRole: 'Base modular de projetos',
       defaultHighlights: [
-        'Um núcleo de sistemas Linux, um módulo de automação audiovisual e uma ala de simulação multiplayer.',
+        'Sistemas Linux, automação audiovisual e backend multiplayer encaixados na mesma base.',
         'A base mantém um encaixe livre para futuros projetos.',
       ],
       structureTitle: 'ESTRUTURA COMPLETA',
-      moduleLabels: {
-        'portable-penguin': 'Portable Penguin',
-        'auto-cut-pipeline': 'Pipeline de Corte Automático',
-        'smp-combat-system': 'Sistema Modular SMP',
-        'expansion-slot': 'Slot #04+ Em Expansão',
-      },
       defaultTitle: 'A construção completa',
       defaultSummary:
-        'Escolha um módulo para conhecer o projeto, suas tecnologias e seu papel na construção.',
-      viewCode: 'Ver Código (GitHub)',
-      viewDemo: 'Ver Detalhes / Demo',
-      inDevelopment: 'Em Desenvolvimento',
+        'Escolha um módulo para conhecer o projeto, suas tecnologias e as decisões técnicas por trás dele.',
+      status: { featured: 'Destaque', evolving: 'Em Evolução' },
+      privateBadge: 'Código Privado • Estudo de Caso',
+      openSlotBadge: 'Encaixe livre',
+      viewCode: 'Ver Repositório',
+      viewDemo: 'Ver Demo',
+      requestDetails: 'Solicitar detalhes técnicos',
       focusBlock: 'Focar Bloco',
+      mediaAlt: 'Captura de tela do projeto {title}',
+      mediaText: {},
       projects: {
         'portable-penguin': {
-          code: 'Módulo #01',
-          role: 'Bloco de Fundação / Núcleo de Sistema',
           title: 'Portable Penguin',
-          subtitle: 'SO Linux Portátil em USB',
-          stack: ['Fedora', 'Shell Script', 'Btrfs', 'LUKS2'],
+          role: 'Engenharia de sistemas Linux',
+          stack: ['Fedora', 'OverlayFS', 'LUKS2', 'SELinux', 'Btrfs', 'KDE Wayland', 'Shell Script'],
           summary:
-            'Ambiente Linux Fedora bootável em USB com criptografia LUKS2, overlay em RAM, persistência em Btrfs e scripts Shell para provisionamento automático.',
+            'Ambiente Fedora portátil que roda em RAM via OverlayFS e continua fluido em USB 2.0.',
           highlights: [
-            'Criptografia de disco completa com LUKS2 para portabilidade segura',
-            'Overlay em RAM combinado com subvolumes Btrfs persistentes',
-            'Provisionamento automatizado via scripts Shell reproduzíveis',
+            'OverlayFS em RAM reduz a dependência do pendrive e mantém o sistema fluido em USB 2.0',
+            'Disco criptografado com LUKS2 e SELinux em modo Enforcing',
+            'Persistência defensiva em Btrfs, separada da camada volátil em RAM',
+            'Ambiente KDE Wayland configurado por automação em Shell Script',
           ],
           metrics: [
-            { label: 'Arquitetura', value: 'Base Estrutural' },
-            { label: 'Segurança', value: 'LUKS2 + Btrfs' },
+            { label: 'Execução', value: 'Fedora em RAM (OverlayFS)' },
+            { label: 'Segurança', value: 'LUKS2 + SELinux Enforcing' },
+            { label: 'Persistência', value: 'Btrfs defensivo' },
+            { label: 'Ambiente', value: 'KDE Wayland automatizado' },
           ],
         },
         'auto-cut-pipeline': {
-          code: 'Módulo #02',
-          role: 'Bloco de Estúdio / Ala de Automação',
           title: 'Pipeline de Corte Automático',
-          subtitle: 'Automação de Decupagem de Áudio e Vídeo',
+          role: 'Automação de áudio e vídeo',
           stack: ['Python', 'Automação', 'DaVinci Resolve'],
           summary:
-            'Ferramenta em Python que detecta silêncios e takes repetidos em vídeos/áudios (MP4, MOV) e automatiza a decupagem bruta integrada ao DaVinci Resolve.',
+            'Ferramenta em Python que detecta silêncios e takes repetidos em vídeo e áudio e automatiza a decupagem bruta, integrada ao DaVinci Resolve. Ativo e em refinamento.',
           highlights: [
             'Detecção automática de trechos silenciosos e takes repetidos em MP4/MOV',
-            'Geração de timeline pronta para edição integrada ao DaVinci Resolve',
-            'Redução drástica do tempo manual de decupagem bruta',
+            'Geração de timeline pronta para edição no DaVinci Resolve',
+            'Automatiza a decupagem bruta, etapa repetitiva da edição manual',
           ],
           metrics: [
             { label: 'Arquitetura', value: 'Pipeline de decupagem' },
@@ -256,40 +299,38 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
           ],
         },
         'smp-combat-system': {
-          code: 'Módulo #03',
-          role: 'Bloco de Arena / Módulo de Simulação',
-          title: 'Sistema Modular de Combate e Servidor SMP',
-          subtitle: 'Mod & Servidor Multiplayer (Minecraft 1.21.1)',
-          stack: ['Java', 'Fabric', 'Arquitetura Modular'],
+          title: 'Sistema Modular SMP',
+          role: 'Arquitetura server-sided profissional',
+          stack: ['Java', 'Minecraft Forge 1.20.1', 'Server-sided', 'Sistemas Modulares', 'Sistema de Itens', 'Efeitos Visuais'],
           summary:
-            'Mod e servidor multiplayer (Minecraft 1.21.1) com arquitetura modular separando lógica de servidor e camada visual, com mecânicas de combate e controle de estado.',
+            'Ampla arquitetura server-sided em Java + Minecraft Forge 1.20.1 para ambiente multiplayer, com sistemas modulares próprios, sistema de itens customizado e efeitos visuais integrados.',
           highlights: [
-            'Separação estrita entre lógica autoritativa de servidor e camada visual',
-            'Mecânicas de combate customizadas com controle determinístico de estado',
-            'Estrutura modular extensível sobre Fabric para Minecraft 1.21.1',
+            'Lógica autoritativa no servidor: ações do cliente são validadas antes de alterar o estado',
+            'Sistemas modulares próprios, com responsabilidades separadas para evoluir de forma independente',
+            'Sistema de itens customizado integrado à arquitetura',
+            'Efeitos visuais integrados, com a camada visual separada da lógica do servidor',
+            'Integridade de estado e performance de tick consideradas desde o desenho dos módulos',
           ],
           metrics: [
-            { label: 'Arquitetura', value: 'Servidor e camada visual separados' },
-            { label: 'Plataforma', value: 'Minecraft 1.21.1' },
-            { label: 'Loader', value: 'Fabric (Java)' },
+            { label: 'Arquitetura', value: 'Server-sided ampla e modular' },
+            { label: 'Plataforma', value: 'Java + Forge 1.20.1' },
+            { label: 'Estado', value: 'Validado no servidor' },
+            { label: 'Subsistemas', value: 'Módulos, itens e efeitos visuais' },
           ],
         },
         'expansion-slot': {
-          code: 'Slot #04+',
-          role: 'Pinos Livres / Canteiro de Obras',
           title: 'Espaço de Expansão',
-          subtitle: 'Projetos Futuros',
-          stack: ['Em breve'],
+          role: 'Reservado para futuros projetos',
+          stack: [],
           summary:
-            'Pinos livres reservados na baseplate — novos módulos se acoplam aqui conforme publicados.',
+            'Pinos livres na base: novos módulos se encaixam aqui conforme são publicados.',
           highlights: [
             'Arquitetura modular pronta para novos projetos e experimentos 3D',
-            'Encaixe direto na construção central sem quebrar a experiência',
+            'Encaixe direto na construção central, sem alterar os módulos existentes',
           ],
           metrics: [
             { label: 'Arquitetura', value: 'Encaixe modular na base' },
             { label: 'Status', value: 'Em breve' },
-            { label: 'Encaixe', value: 'Modular' },
           ],
         },
       },
@@ -297,6 +338,8 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
     step4: {
       title: 'VAMOS CONSTRUIR ALGO INCRÍVEL?',
       timelineTitle: 'MANUAL DE INSTRUÇÕES',
+      technologiesLabel: 'Tecnologias e competências',
+      technologyLabels: {},
       experiences: {
         'undb-software-house': {
           period: '07/2023 – 03/2025',
@@ -335,6 +378,7 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
         submitIdle: 'Enviar Mensagem (Conectar Peças)',
         submitSending: 'Enviando…',
         downloadFullCv: 'Baixar Currículo Completo (PDF)',
+        downloadFullCvAria: 'Baixar Currículo Completo (PDF) em português',
         sentFeedback: 'Mensagem enviada. Obrigado pelo contato!',
         fallbackFeedback: 'Finalize o envio no seu aplicativo de e-mail.',
         fallbackLink: 'Abrir mensagem novamente',
@@ -355,8 +399,7 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
     header: {
       nav: {
         inicio: 'Home',
-        sobre: 'About',
-        stack: 'Stack',
+        sobre: 'About & Stack',
         projetos: 'Projects',
         experiencia: 'Experience',
         contato: 'Contact',
@@ -366,6 +409,8 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
       openMenuAria: 'Open menu',
       closeMenuAria: 'Close menu',
       downloadCv: 'Download CV (PDF)',
+      downloadCvAria: 'Download CV (PDF) in English',
+      viewCvAria: 'View Resume in English (PDF, opens in a new tab)',
       languageSwitchAria: 'Switch language between Portuguese and English',
     },
     common: {
@@ -379,12 +424,27 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
         fullView: 'Full View',
         focusBlock: 'Focus Block',
       },
+      toolbar: {
+        heroLabel: 'Intro 3D controls',
+        stackLabel: 'Tech tower 3D controls',
+        projectsLabel: 'Projects 3D controls',
+        timelineLabel: 'Timeline 3D controls',
+        hint: 'Turn on Orbit 360° to rotate the scene.',
+      },
+    },
+    footer: {
+      navAria: 'Footer links',
+      rights: 'All rights reserved.',
+      builtWith: 'Built with React, TypeScript, Three.js, and Vite.',
+      backToTop: 'Back to top',
     },
     step1: {
+      badge: 'INTERACTIVE 3D PORTFOLIO • SOFTWARE ENGINEERING',
+      availability: 'Open to opportunities — Remote / Hybrid / On-site',
       title: 'BUILDING SOFTWARE, BRICK BY BRICK.',
       subtitle: 'Gabriel Castro de Sousa • Software Developer',
       description:
-        'Generalist engineer blending web development, Linux systems, automation, and 3D worlds — scroll to assemble the build in real time.',
+        'Web development, Linux systems, automation, and 3D environments applied to real-world software. Scroll to explore my stack and projects.',
       primaryCta: 'Explore Build',
       secondaryCta: 'View Resume',
     },
@@ -428,57 +488,56 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
     },
     step3: {
       title: 'FEATURED PROJECTS',
-      specsTitle: 'BLOCK SPECIFICATIONS',
-      defaultRole: 'Modular baseplate with three projects',
+      specsTitle: 'TECHNICAL DECISIONS',
+      pillarsTitle: 'ARCHITECTURE & PILLARS',
+      defaultRole: 'Modular project baseplate',
       defaultHighlights: [
-        'A Linux systems core, an audiovisual automation module, and a multiplayer simulation wing.',
+        'Linux systems, audiovisual automation, and multiplayer backend snapped onto one baseplate.',
         'The baseplate keeps an open slot reserved for upcoming projects.',
       ],
       structureTitle: 'COMPLETE STRUCTURE',
-      moduleLabels: {
-        'portable-penguin': 'Portable Penguin',
-        'auto-cut-pipeline': 'Automated Audio & Video Rough-Cut Pipeline',
-        'smp-combat-system': 'Modular Combat System & SMP Server',
-        'expansion-slot': 'Slot #04+ Expanding',
-      },
       defaultTitle: 'The complete build',
       defaultSummary:
-        'Select a module to explore the project, its tech stack, and its role in the build.',
-      viewCode: 'View Code (GitHub)',
-      viewDemo: 'View Details / Demo',
-      inDevelopment: 'In Development',
+        'Select a module to explore the project, its tech stack, and the technical decisions behind it.',
+      status: { featured: 'Featured', evolving: 'Evolving' },
+      privateBadge: 'Private Code • Case Study',
+      openSlotBadge: 'Open slot',
+      viewCode: 'View Repository',
+      viewDemo: 'View Demo',
+      requestDetails: 'Request technical walkthrough',
       focusBlock: 'Focus Block',
+      mediaAlt: 'Screenshot of the {title} project',
+      mediaText: {},
       projects: {
         'portable-penguin': {
-          code: 'Module #01',
-          role: 'Foundation Block / Systems Core',
           title: 'Portable Penguin',
-          subtitle: 'Portable Bootable Linux OS on USB',
-          stack: ['Fedora', 'Shell Script', 'Btrfs', 'LUKS2'],
+          role: 'Linux systems engineering',
+          stack: ['Fedora', 'OverlayFS', 'LUKS2', 'SELinux', 'Btrfs', 'KDE Wayland', 'Shell Script'],
           summary:
-            'Bootable Fedora Linux environment on USB featuring full-disk LUKS2 encryption, RAM overlay, Btrfs persistence, and Shell scripts for automated provisioning.',
+            'Portable Fedora environment that runs in RAM through OverlayFS and stays responsive on USB 2.0.',
           highlights: [
-            'Full-disk LUKS2 encryption for secure portability across hosts',
-            'RAM overlay paired with persistent Btrfs subvolumes',
-            'Automated, reproducible provisioning via Shell scripts',
+            'OverlayFS in RAM reduces reliance on the USB drive and keeps the system responsive on USB 2.0',
+            'LUKS2 disk encryption with SELinux in Enforcing mode',
+            'Defensive Btrfs persistence, kept separate from the volatile RAM layer',
+            'KDE Wayland environment set up through Shell Script automation',
           ],
           metrics: [
-            { label: 'Architecture', value: 'Structural Base' },
-            { label: 'Security', value: 'LUKS2 + Btrfs' },
+            { label: 'Runtime', value: 'Fedora in RAM (OverlayFS)' },
+            { label: 'Security', value: 'LUKS2 + SELinux Enforcing' },
+            { label: 'Persistence', value: 'Defensive Btrfs' },
+            { label: 'Environment', value: 'Automated KDE Wayland' },
           ],
         },
         'auto-cut-pipeline': {
-          code: 'Module #02',
-          role: 'Studio Block / Automation Wing',
-          title: 'Automated Audio & Video Rough-Cut Pipeline',
-          subtitle: 'Silence & Repeated-Take Rough-Cut Automation',
+          title: 'Automated Rough-Cut Pipeline',
+          role: 'Audio and video automation',
           stack: ['Python', 'Automation', 'DaVinci Resolve'],
           summary:
-            'Python tool that detects silences and repeated takes in video/audio files (MP4, MOV) and automates rough-cut timelines integrated with DaVinci Resolve.',
+            'Python tool that detects silences and repeated takes in video and audio and automates the rough cut, integrated with DaVinci Resolve. Active and being refined.',
           highlights: [
             'Automatic detection of silent segments and repeated takes in MP4/MOV',
-            'Edit-ready timeline generation integrated directly with DaVinci Resolve',
-            'Drastic reduction in manual rough-cut editing time',
+            'Edit-ready timeline generation for DaVinci Resolve',
+            'Automates the rough cut, a repetitive step of manual editing',
           ],
           metrics: [
             { label: 'Architecture', value: 'Rough-cut pipeline' },
@@ -487,40 +546,38 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
           ],
         },
         'smp-combat-system': {
-          code: 'Module #03',
-          role: 'Arena Block / Simulation Module',
-          title: 'Modular Combat System & SMP Server',
-          subtitle: 'Multiplayer Mod & Server (Minecraft 1.21.1)',
-          stack: ['Java', 'Fabric', 'Modular Architecture'],
+          title: 'Modular SMP System',
+          role: 'Professional server-sided architecture',
+          stack: ['Java', 'Minecraft Forge 1.20.1', 'Server-sided', 'Modular Systems', 'Item System', 'Visual Effects'],
           summary:
-            'Multiplayer mod and server (Minecraft 1.21.1) built with a modular architecture separating authoritative server logic from the visual layer, featuring custom combat mechanics and state control.',
+            'Broad server-sided architecture in Java + Minecraft Forge 1.20.1 for multiplayer, with in-house modular systems, a custom item system, and integrated visual effects.',
           highlights: [
-            'Strict separation between authoritative server logic and client visual layer',
-            'Custom combat mechanics with deterministic state management',
-            'Extensible modular structure built on Fabric for Minecraft 1.21.1',
+            'Authoritative server logic: client actions are validated before they change any state',
+            'In-house modular systems with separated responsibilities, so each one evolves independently',
+            'Custom item system integrated into the architecture',
+            'Integrated visual effects, with the visual layer kept separate from server logic',
+            'State integrity and tick performance considered from the module design onward',
           ],
           metrics: [
-            { label: 'Architecture', value: 'Decoupled server & visual layers' },
-            { label: 'Platform', value: 'Minecraft 1.21.1' },
-            { label: 'Loader', value: 'Fabric (Java)' },
+            { label: 'Architecture', value: 'Broad, server-sided, modular' },
+            { label: 'Platform', value: 'Java + Forge 1.20.1' },
+            { label: 'State', value: 'Validated on the server' },
+            { label: 'Subsystems', value: 'Modules, items, visual effects' },
           ],
         },
         'expansion-slot': {
-          code: 'Slot #04+',
-          role: 'Open Studs / Construction Site',
           title: 'Expansion Slot',
-          subtitle: 'Upcoming Projects',
-          stack: ['Coming soon'],
+          role: 'Reserved for upcoming projects',
+          stack: [],
           summary:
-            'Open studs reserved on the baseplate — new modules snap right in as they are published.',
+            'Open studs on the baseplate: new modules snap in here as they are published.',
           highlights: [
             'Modular architecture ready for new projects and 3D experiments',
-            'Snaps directly onto the central build without breaking the experience',
+            'Snaps onto the central build without changing the existing modules',
           ],
           metrics: [
             { label: 'Architecture', value: 'Modular baseplate slot' },
             { label: 'Status', value: 'Coming soon' },
-            { label: 'Mount', value: 'Modular' },
           ],
         },
       },
@@ -528,6 +585,16 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
     step4: {
       title: "LET'S BUILD SOMETHING GREAT?",
       timelineTitle: 'INSTRUCTION MANUAL',
+      technologiesLabel: 'Technologies and skills',
+      technologyLabels: {
+        'Gestão de Projetos': 'Project Management',
+        'Cibersegurança': 'Cybersecurity',
+        'Hacking Ético': 'Ethical Hacking',
+        'Oficinas Técnicas': 'Technical Workshops',
+        POO: 'OOP',
+        'Estruturas de Dados': 'Data Structures',
+        'Cliente-Servidor': 'Client-Server',
+      },
       experiences: {
         'undb-software-house': {
           period: '07/2023 – 03/2025',
@@ -566,6 +633,7 @@ export const TRANSLATIONS: Record<Locale, PortfolioTranslations> = {
         submitIdle: 'Send Message (Snap Bricks)',
         submitSending: 'Sending…',
         downloadFullCv: 'Download Full Resume (PDF)',
+        downloadFullCvAria: 'Download Full Resume (PDF) in English',
         sentFeedback: 'Message sent. Thanks for reaching out!',
         fallbackFeedback: 'Finish sending in your email app.',
         fallbackLink: 'Open message again',

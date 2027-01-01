@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { MathUtils, PerspectiveCamera, Spherical, Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { PROJECTS } from '../data/projects';
+import { HUB_MODULES } from '../data/projects';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import type { PortfolioState, PortfolioStep } from '../store/usePortfolioStore';
 import {
@@ -18,13 +18,15 @@ const PARALLAX_IDLE_DELAY = 700;
 const MIN_POLAR_ANGLE = 0.25;
 const MAX_POLAR_ANGLE = Math.PI - MIN_POLAR_ANGLE;
 
-const KEYFRAMES: Record<PortfolioStep, { position: Vector3; target: Vector3; radius: number }> = {
+/** `wideRadius`: frame used while orbiting or exploded, when `radius` alone would crop the model. */
+const KEYFRAMES: Record<PortfolioStep, { position: Vector3; target: Vector3; radius: number; wideRadius?: number }> = {
   1: { position: new Vector3(5.35, 5.15, 9.1), target: new Vector3(0, 2.05, 0), radius: 4.75 },
-  2: { position: new Vector3(3.2, 5.35, 10.8), target: new Vector3(0, 2.8, 0), radius: 5.65 },
+  // Close on the tower so the floor labels read; orbiting swings the slab's corners out, so it backs off.
+  2: { position: new Vector3(2.4, 5.35, 10.8), target: new Vector3(0, 2.9, 0), radius: 4.3, wideRadius: 5.65 },
   3: { position: new Vector3(2.7, 5.5, 9.2), target: new Vector3(...HUB_OVERVIEW_FRAME.center), radius: HUB_OVERVIEW_FRAME.radius },
   4: { position: new Vector3(3.3, 5.6, 8.8), target: new Vector3(...FAREWELL_FRAME.center), radius: FAREWELL_FRAME.radius },
 };
-const PROJECT_FRAMES = new Map(PROJECTS.map((project) => [project.id, {
+const PROJECT_FRAMES = new Map(HUB_MODULES.map((project) => [project.id as string, {
   project,
   layout: getModuleLayout(project.id),
   extraction: getExtraction(project),
@@ -52,7 +54,7 @@ function setCameraFrame(
     : undefined;
   position.copy(keyframe.position).sub(keyframe.target);
   target.copy(keyframe.target);
-  let radius = keyframe.radius;
+  let radius = (state.isOrbitEnabled || exploded) && keyframe.wideRadius ? keyframe.wideRadius : keyframe.radius;
 
   if (step === 3) {
     if (exploded) {

@@ -53,7 +53,7 @@ function defineLayout(
 
 export const MODULE_LAYOUT: Record<string, ModuleLayout> = {
   'portable-penguin': defineLayout([2, 2], [0, 0.06, 0.45],
-    { center: [0, 1.25, 0.1], radius: 1.8 }, { center: [0, 2, 0.1], radius: 2.35 }),
+    { center: [0, 1.15, 0.1], radius: 1.7 }, { center: [0, 1.9, 0.1], radius: 2.3 }),
   'auto-cut-pipeline': defineLayout([4, 2], [0, 0.4, -0.35],
     { center: [0, 1.15, 0], radius: 2.0 }, { center: [0, 1.85, 0], radius: 2.5 }),
   'smp-combat-system': defineLayout([2, 3], [0.35, 0.2, 0.3],

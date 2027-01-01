@@ -70,7 +70,7 @@ src/
 - Badge: `PORTFÓLIO 3D INTERATIVO • ENGENHARIA DE SOFTWARE`
 - Título: `CONSTRUINDO SOFTWARE, BLOCO POR BLOCO.`
 - Subtítulo: `Gabriel Castro de Sousa • Desenvolvedor de Software`
-- Chamada: `Perfil generalista unindo desenvolvimento web, sistemas Linux, automação e mundos 3D — role a página para montar a estrutura em tempo real.`
+- Chamada: `Desenvolvimento web, sistemas Linux, automação e ambientes 3D aplicados a projetos reais. Role a página para explorar minha stack e meus projetos.`
 - Controles 3D: `Orbit 360°`, `Reset Camera`, `Explodir Peças`
 - CTAs: `Explorar Construção` (amarelo com pinos LEGO) e `Ver Currículo` (secundário)
 
@@ -98,8 +98,8 @@ Todos os projetos são módulos encaixáveis em uma única construção central 
    - Resumo: Ferramenta em Python que detecta silêncios e takes repetidos em vídeos/áudios (MP4, MOV) e automatiza a decupagem bruta integrada ao DaVinci Resolve.
 3. **`smp-combat-system` — Módulo #03: Sistema Modular de Combate e Servidor SMP**
    - Papel: Bloco de Arena / Módulo de Simulação (ala conectada à torre)
-   - Stack: `Java`, `Fabric`, `Arquitetura Modular`
-   - Resumo: Mod e servidor multiplayer (Minecraft 1.21.1) com arquitetura modular separando lógica de servidor e camada visual, com mecânicas de combate e controle de estado.
+   - Stack: `Java`, `Minecraft Forge 1.20.1`, `Server-sided`, `Arquitetura Modular`
+   - Resumo: Ampla arquitetura server-sided (Minecraft Forge 1.20.1) para multiplayer, com sistemas modulares próprios, sistema de itens customizado, efeitos visuais, mecânicas de combate e controle de estado.
 4. **`expansion-slot` — Slot #04+: Espaço de Expansão (Projetos Futuros)**
    - Papel: Pinos Livres / Canteiro de Obras translúcido na estrutura
    - Status: `Em breve` — novos módulos se acoplam aqui conforme publicados.

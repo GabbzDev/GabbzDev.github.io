@@ -1,7 +1,16 @@
+const faces = (name: 'accent' | 'blue' | 'red') => ({
+  top: `var(--brick-${name}-top)`,
+  left: `var(--brick-${name}-left)`,
+  right: `var(--brick-${name}-right)`,
+  studTop: `var(--brick-${name}-stud-top)`,
+  studSide: `var(--brick-${name}-stud-side)`,
+});
+
 const COLORS = {
-  blue: { top: '#3b82f6', left: '#1e64c8', right: '#154996', studTop: '#60a5fa', studSide: '#1a56b0' },
-  yellow: { top: '#ffd84d', left: '#f5c518', right: '#d4a100', studTop: '#ffe57f', studSide: '#e0ae00' },
-  red: { top: '#f04444', left: '#d92b2b', right: '#a81d1d', studTop: '#ff6b6b', studSide: '#bd2222' },
+  blue: faces('blue'),
+  /** Follows the theme accent: yellow in light mode, orange in dark mode. */
+  yellow: faces('accent'),
+  red: faces('red'),
 };
 
 interface LegoBrickIconProps {

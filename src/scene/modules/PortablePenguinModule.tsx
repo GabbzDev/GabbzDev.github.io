@@ -13,12 +13,17 @@ import type { ModuleProps } from './moduleLayout';
 const S = { studs: false };
 const BEAK = '#FF9F1C';
 
-/** Heights (plates): base 0-3, chassis 3-12, deck 12-14, ice floe 14-15, blue pin and penguin above. */
+/** Heights (plates): base 0-3, chassis 3-12, deck 12-14, penguin above. */
 const CHASSIS_Y = 3;
 const DECK_Y = 12;
-const FLOE_Y = 14;
+const DECK_TOP = 14;
 const PENGUIN_Z = 2;
-const PENGUIN_SCALE = 1.8;
+const PENGUIN_SCALE = 2.7;
+/** Penguin proportions in its own grid: torso and head share one 1 x 1 stud section. */
+const FEET_H = 0.4;
+const TORSO_H = 2.8;
+const HEAD_H = 2.1;
+const WING_ANGLE = 0.12;
 const VAULT = { x: 2, y: 7.5 };
 const LED_COLORS = [C.transGreen, C.transBlue, C.transYellow];
 
@@ -69,17 +74,18 @@ function buildDrive(accent: string) {
     m.step(9);
     for (const [x, width] of [[-5, 4], [-1, 2], [1, 4]]) m.tile(x, DECK_Y + 1, 4, width, 1, C.white);
     for (const x of [-5, 4]) m.tile(x, DECK_Y + 1, -4, 1, 4, C.white).tile(x, DECK_Y + 1, 0, 1, 4, C.white);
-    m.box(-4, DECK_Y + 1, 0, 8, 1, 4, accent).box(-4, DECK_Y + 1, -4, 8, 1, 4, C.darkGreen, S);
+    // Blue field: studs all around a smooth landing where the mascot stands.
+    for (const x of [-4, 2]) m.box(x, DECK_Y + 1, 0, 2, 1, 4, accent);
+    m.box(-2, DECK_Y + 1, 0, 4, 1, 1, accent).box(-2, DECK_Y + 1, 1, 4, 1, 3, accent, S).box(-4, DECK_Y + 1, -4, 8, 1, 4, C.darkGreen, S);
     m.box(-5, DECK_Y + 1, -5, 10, 1, 1, C.gunmetal);
-    m.step(10).round(-2, FLOE_Y, 0, 4, 1, C.white, S);
     for (const z of [-3, -1.5]) {
-      m.step(10).box(-3.5, FLOE_Y, z, 7, 1, 1, C.black, S);
-      m.step(11).box(-3, FLOE_Y + 1, z + 0.25, 6, 4, 0.5, C.green, S).box(-3, FLOE_Y + 1, z + 0.75, 6, 0.6, 0.06, C.gold, { ...S, finish: 'metal' });
-      for (let chip = 0; chip < 4; chip++) m.box(-2.7 + chip * 1.45, FLOE_Y + 2.1, z + 0.75, 1.05, 2.2, 0.12, C.black, S);
+      m.step(10).box(-3.5, DECK_TOP, z, 7, 1, 1, C.black, S);
+      m.step(11).box(-3, DECK_TOP + 1, z + 0.25, 6, 4, 0.5, C.green, S).box(-3, DECK_TOP + 1, z + 0.75, 6, 0.6, 0.06, C.gold, { ...S, finish: 'metal' });
+      for (let chip = 0; chip < 4; chip++) m.box(-2.7 + chip * 1.45, DECK_TOP + 2.1, z + 0.75, 1.05, 2.2, 0.12, C.black, S);
     }
     m.step(10);
-    for (const x of [-4, 3]) m.box(x, FLOE_Y, -5, 1, 3, 1, C.gunmetal, S).box(x, FLOE_Y + 3, -5, 1, 3, 1, C.gunmetal, S);
-    m.step(11).box(-3, FLOE_Y + 5, -5, 6, 1, 1, C.black, S).tile(-4, FLOE_Y + 6, -5, 8, 1, accent);
+    for (const x of [-4, 3]) m.box(x, DECK_TOP, -5, 1, 3, 1, C.gunmetal, S).box(x, DECK_TOP + 3, -5, 1, 3, 1, C.gunmetal, S);
+    m.step(11).box(-3, DECK_TOP + 5, -5, 6, 1, 1, C.black, S).tile(-4, DECK_TOP + 6, -5, 8, 1, accent);
   });
   return { base, chassis, deck };
 }
@@ -104,27 +110,35 @@ const WHEEL = moc((m) => {
   m.disc(0, 0, 0.05, 0.7, 0.35, C.gold, { finish: 'metal' });
 });
 
-/** The single blue pin the mascot is pressed onto (same scale as the penguin). */
-const PIN = moc((m) => { m.box(-0.5, 0, -0.5, 1, 1, 1, C.blue); });
-
-/** Classic square-brick penguin: feet, tall black body with a white belly tile. */
+/**
+ * Compact brick-built penguin. Details are sunk into the black bricks, so they sit proud of the
+ * surface without a gap behind them.
+ */
 const PENGUIN_BODY = moc((m) => {
-  for (const x of [-0.95, 0.05]) m.box(x, 0, -0.35, 0.9, 1, 1.45, BEAK, S);
-  m.box(-0.5, 1, -0.5, 1, 5, 1, C.black, S);
-  m.tile(-0.37, 1.5, 0.5, 0.74, 0.12, C.white, {}, 4);
+  for (const x of [-0.46, 0.04]) m.box(x, 0, -0.3, 0.42, FEET_H, 1.06, BEAK, S);
+  m.box(-0.5, FEET_H, -0.5, 1, TORSO_H, 1, C.black, S);
+  // White belly with the same black margin on all four sides (0.13 stud = 0.325 plate).
+  m.tile(-0.37, FEET_H + 0.325, 0.42, 0.74, 0.14, C.white, {}, TORSO_H - 0.65);
 });
 
-/** 1x1 black brick with one stud on top, square eyes and a rectangular beak. */
+/** Same section as the torso, one centred stud, square eyes and a short beak right below them. */
 const PENGUIN_HEAD = moc((m) => {
-  m.box(-0.5, 0, -0.5, 1, 3, 1, C.black);
-  for (const x of [-0.42, 0.12]) {
-    m.box(x, 1.6, 0.5, 0.3, 0.75, 0.06, C.white, S).box(x + 0.08, 1.75, 0.56, 0.14, 0.42, 0.05, C.black, S);
+  m.box(-0.5, 0, -0.5, 1, HEAD_H, 1, C.black);
+  for (const x of [-0.36, 0.10]) {
+    m.box(x, 0.85, 0.42, 0.26, 0.62, 0.12, C.white, S)
+      .box(x + 0.05, 0.95, 0.42, 0.16, 0.4, 0.145, C.black, S);
   }
-  m.box(-0.25, 0.7, 0.5, 0.5, 0.7, 0.4, BEAK, S);
+  m.box(-0.2, 0.42, 0.42, 0.4, 0.56, 0.36, BEAK, S);
 });
 
-/** Hinged at the shoulder (local origin), flush with the side of the body. */
-const WING = moc((m) => { m.box(-0.1, -3.9, -0.4, 0.2, 3.9, 0.8, C.black, S); });
+
+/** Short, broad slope hinged at the shoulder; its flat side lies against the torso. */
+const WINGS = ([-1, 1] as const).map((side) => ({
+  side,
+  pieces: moc((m) => {
+    m.slope(side < 0 ? -0.2 : 0, -2.1, -0.37, 0.2, 2.1, 0.74, C.black, side < 0 ? 'left' : 'right');
+  }),
+}));
 
 function RackLed({ color, index }: { color: string; index: number }) {
   const motion = useModuleMotion();
@@ -201,34 +215,34 @@ function Penguin() {
     if (hovered && !state.hovered) jump.velocity += 0.9;
     state.hovered = hovered;
     stepSpring(jump, 0, delta, 240, 12);
-    // The whole mascot hops: feet, body, wings and head leave the blue pin together.
-    hop.current.position.y = PLATE + Math.max(0, jump.value);
+    // The whole mascot hops: feet, body, wings and head leave the deck together.
+    hop.current.position.y = Math.max(0, jump.value);
     // Looks around in short glances, then stays still.
     const beat = Math.floor(time / 2.3) % 5;
-    state.look = MathUtils.damp(state.look, [0, 0.45, 0, -0.5, 0][beat] * (hovered ? 0 : 1), 9, delta);
+    state.look = MathUtils.damp(state.look, [0, 0.3, 0, -0.34, 0][beat] * (hovered ? 0 : 1), 9, delta);
     head.current.rotation.y = state.look;
     for (let index = 0; index < wings.current.length; index++) {
       const wing = wings.current[index];
-      if (wing) wing.rotation.z = (index ? 1 : -1) * (0.24 + Math.min(0.8, Math.abs(jump.velocity) * 0.9));
+      if (wing) wing.rotation.z = (index ? 1 : -1) * (WING_ANGLE + Math.min(0.7, Math.abs(jump.velocity) * 0.8));
     }
   });
 
   return (
-    <group position={[0, (FLOE_Y + 1) * PLATE, PENGUIN_Z * U]} rotation-y={0.18} scale={PENGUIN_SCALE}>
-      <Build pieces={PIN} rigid />
-      <group ref={hop} position-y={PLATE}>
+    <group position={[0, DECK_TOP * PLATE, PENGUIN_Z * U]} rotation-y={0.18} scale={PENGUIN_SCALE}>
+      <group ref={hop}>
         <Build pieces={PENGUIN_BODY} rigid />
-        {[-1, 1].map((side, index) => (
+        {WINGS.map(({ side, pieces }, index) => (
           <group
             key={side}
             ref={(node) => { wings.current[index] = node; }}
-            position={[side * 0.61 * U, 5.8 * PLATE, 0]}
-            rotation-z={side * 0.24}
+            position={[side * 0.49 * U, (FEET_H + TORSO_H - 0.2) * PLATE, 0]}
+
+            rotation-z={side * WING_ANGLE}
           >
-            <Build pieces={WING} rigid />
+            <Build pieces={pieces} rigid />
           </group>
         ))}
-        <group ref={head} position-y={6 * PLATE}>
+        <group ref={head} position-y={(FEET_H + TORSO_H) * PLATE}>
           <Build pieces={PENGUIN_HEAD} rigid />
         </group>
       </group>
@@ -245,8 +259,8 @@ export function PortablePenguinModule({ project }: ModuleProps) {
         volumesOf(drive.base),
         volumesOf(drive.chassis),
         volumesOf(drive.deck),
-        // Penguin on its pin, wings open.
-        [[-2.2, FLOE_Y + 1, PENGUIN_Z - 1.4, 2.2, FLOE_Y + 1 + 10.6 * PENGUIN_SCALE, PENGUIN_Z + 2]],
+        // Penguin, wings open.
+        [[-2.4, DECK_TOP, PENGUIN_Z - 1.5, 2.4, DECK_TOP + (FEET_H + TORSO_H + HEAD_H + 0.6) * PENGUIN_SCALE, PENGUIN_Z + 2]],
       ]),
     };
   }, [project.color]);

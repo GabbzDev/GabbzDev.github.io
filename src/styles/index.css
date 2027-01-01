@@ -34,10 +34,34 @@
   --success-edge: #bbf7d0;
   --success-panel: #f0fdf4;
   --success-ink: #14532d;
+  /* Acento ativo do tema: amarelo no claro, laranja no escuro */
+  --accent: var(--lego-yellow);
   --accent-stud: #f8cd31;
   --accent-highlight: #ffdf6a;
   --accent-edge: #d7a909;
   --accent-shadow: #bf9508;
+  --focus-ring: #7a5d00;
+  --border-strong: #d1d5db;
+  --card-shadow: 0 14px 40px -14px rgb(17 24 39 / 9%);
+  --stage-atmosphere: radial-gradient(circle at 50% 52%, #fff 0%, #f8fafc 72%, #f1f5f9 100%);
+  --theme-pulse: rgb(189 216 255 / 16%);
+
+  /* Faces do LegoBrickIcon */
+  --brick-accent-top: #ffd84d;
+  --brick-accent-left: var(--accent);
+  --brick-accent-right: #d4a100;
+  --brick-accent-stud-top: #ffe57f;
+  --brick-accent-stud-side: #e0ae00;
+  --brick-blue-top: #3b82f6;
+  --brick-blue-left: var(--lego-blue);
+  --brick-blue-right: #154996;
+  --brick-blue-stud-top: #60a5fa;
+  --brick-blue-stud-side: #1a56b0;
+  --brick-red-top: #f04444;
+  --brick-red-left: var(--lego-red);
+  --brick-red-right: #a81d1d;
+  --brick-red-stud-top: #ff6b6b;
+  --brick-red-stud-side: #bd2222;
 }
 
 :root.dark {
@@ -47,9 +71,9 @@
   --surface-subtle: #121824;
   --language-panel: var(--panel);
   --language-ink: var(--ink-secondary);
-  --success-edge: var(--border-subtle);
-  --success-panel: var(--surface-subtle);
-  --success-ink: var(--ink-primary);
+  --success-edge: #1f5138;
+  --success-panel: #0d2118;
+  --success-ink: #86efac;
   --ink-primary: #F1F5F9;
   --ink-secondary: #94A3B8;
   --border-subtle: #1A2230;
@@ -61,6 +85,19 @@
   --accent-shadow: #924310;
   --active-wash: #121824;
   --active-edge: var(--lego-yellow);
+  --focus-ring: var(--accent-highlight);
+  --border-strong: #334155;
+  --card-shadow: 0 14px 40px -14px rgb(2 3 5 / 48%);
+  /* Translúcida: fica acima do Canvas, que pinta um fundo opaco. */
+  --stage-atmosphere:
+    radial-gradient(ellipse 75% 65% at 50% 42%, rgb(125 160 215 / 7%) 0%, rgb(125 160 215 / 3%) 45%, transparent 100%),
+    radial-gradient(ellipse 90% 85% at 50% 46%, transparent 55%, rgb(0 0 0 / 45%) 100%);
+  --theme-pulse: rgb(255 160 83 / 14%);
+
+  --brick-accent-top: #ff9a4d;
+  --brick-accent-right: #c9560a;
+  --brick-accent-stud-top: #ffb47a;
+  --brick-accent-stud-side: #e0660f;
 }
 
 @theme inline {
@@ -81,11 +118,13 @@
   --color-on-accent: var(--on-accent);
   --color-active-wash: var(--active-wash);
   --color-active-edge: var(--active-edge);
+  --color-accent: var(--accent);
   --color-accent-edge: var(--accent-edge);
   --color-accent-stud: var(--accent-stud);
   --color-surface: var(--surface);
   --color-surface-subtle: var(--surface-subtle);
   --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
 
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
@@ -130,8 +169,18 @@
   }
 
   :focus-visible {
-    outline: 2px solid #896900;
+    outline: 2px solid var(--focus-ring);
     outline-offset: 4px;
+  }
+
+  a,
+  button,
+  summary,
+  input,
+  textarea {
+    transition-property: color, background-color, border-color, text-decoration-color, box-shadow, transform, translate;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   main [id] {
@@ -147,12 +196,11 @@
   .studio-stage::before {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 52%, #fff 0%, #f8fafc 72%, #f1f5f9 100%);
+    background: var(--stage-atmosphere);
     content: '';
-    opacity: 1;
   }
 
-  .dark .studio-stage::before { opacity: 0; }
+  .dark .studio-stage::before { z-index: 1; }
 
   .stage-art {
     visibility: hidden;
@@ -195,7 +243,7 @@
 
   .studio-card {
     @apply pointer-events-auto min-w-0 rounded-2xl border border-border-subtle/80 bg-panel/90 p-5 backdrop-blur-md sm:p-6;
-    box-shadow: 0 14px 40px -14px rgb(17 24 39 / 9%);
+    box-shadow: var(--card-shadow);
   }
 
   .card-title {
@@ -204,6 +252,10 @@
 
   .tech-tag {
     @apply border-l border-border-subtle pl-2 font-mono text-[11px] leading-snug text-ink-secondary;
+  }
+
+  .tech-chip {
+    @apply rounded-md border border-border-strong bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-snug;
   }
 
   .nav-link[aria-current="location"] {
@@ -218,12 +270,23 @@
 @media (min-width: 1024px) {
   :root { --header-height: 72px; }
   .stage-window { height: clamp(340px, 51svh, 440px); }
+  /* The split hero has no title above the slot, so it can take the spare height. */
+  .stage-window.hero-stage { height: clamp(340px, calc(100svh - var(--header-height) - 190px), 520px); }
   .stage-card-grid {
     grid-template-columns: minmax(220px, 25%) minmax(0, 1fr) minmax(220px, 25%);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 .theme-switch { box-shadow: 0 2px 0 var(--border-subtle); cursor: pointer; }
 .theme-switch:active { transform: translateY(2px); }
@@ -231,22 +294,24 @@
 .dark .studio-card summary:hover,
 .dark .studio-card details[open] > summary { background-color: var(--surface-subtle); }
 .dark .theme-switch, .dark .nav-link[aria-current="location"] { color: var(--lego-yellow); }
-.dark :focus-visible { outline-color: var(--accent-highlight); }
-.dark :is(input, textarea) { border-color: #2A3548; }
-.dark .studio-card { box-shadow: 0 14px 40px -14px rgb(2 3 5 / 48%); }
+.dark :is(input, textarea) { border-color: var(--border-strong); }
 .dark #mobile-navigation [aria-current="location"] { color: var(--lego-yellow); }
 
-:where(html, body, .studio-stage, .studio-card, header, nav, main, a, button, input, textarea,
-       h1, h2, h3, h4, h5, h6, summary, [class*="text-ink-"], [class*="text-on-accent"],
-       [class*="bg-"], [class*="border-"]):not(.stage-art, .transition-none, .transition-transform, .studio-preloader),
-.nav-link::after, .studio-card ul > li, .studio-card :is(input, textarea)::placeholder {
-  transition-property: color, background-color, border-color, box-shadow;
-  transition-duration: 500ms;
+/*
+ * Present only while theme.ts swaps themes. `color` is limited to elements that set their own:
+ * transitioning inherited color at every level makes nested text lag behind its parent.
+ */
+html.theme-transitioning,
+html.theme-transitioning :not(.stage-art),
+html.theme-transitioning .nav-link::after {
+  transition-property: background-color, border-color, text-decoration-color, box-shadow, fill;
+  transition-duration: 350ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
-
-.studio-stage::before {
-  transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1);
+html.theme-transitioning,
+html.theme-transitioning :is(body, h1, h2, h3, h4, h5, h6, .theme-switch, .tech-tag, .tech-chip,
+  [class*="text-ink-"], [class*="text-on-accent"], [class*="text-language-"], [class*="text-success-"]) {
+  transition-property: color, background-color, border-color, text-decoration-color, box-shadow, fill;
 }
 
 .theme-pulse {
@@ -257,16 +322,10 @@
   will-change: transform, opacity;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(closest-side, transparent 58%, rgb(189 216 255 / 16%) 84%, transparent);
+  background: radial-gradient(closest-side, transparent 58%, var(--theme-pulse) 84%, transparent);
   animation: studio-theme-wave 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.theme-pulse[data-direction="dark"] {
-  background: radial-gradient(closest-side, transparent 58%, rgb(255 160 83 / 14%) 84%, transparent);
 }
 @keyframes studio-theme-wave {
   from { transform: translate(-50%, -50%) scale(0.02); opacity: 1; }
   to { transform: translate(-50%, -50%) scale(9); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .theme-pulse { animation-duration: 1ms; opacity: 0; }
 }

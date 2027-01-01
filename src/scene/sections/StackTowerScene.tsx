@@ -1,6 +1,7 @@
 import { Text } from '@react-three/drei';
 import { Suspense, useMemo, useRef } from 'react';
-import type { Group } from 'three';
+import { Color } from 'three';
+import type { Group, Mesh, MeshPhysicalMaterial } from 'three';
 import { STACK_LAYERS } from '../../data/stack';
 import type { StackLayer } from '../../data/stack';
 import { TRANSLATIONS } from '../../i18n/translations';
@@ -9,6 +10,7 @@ import { AssemblyContext, Build, Lift, Snap } from '../kit/Build';
 import { explodeLifts, useExplodeSpread, volumesOf } from '../kit/explode';
 import { C } from '../kit/palette';
 import { moc, PLATE, U } from '../kit/pieces';
+import { useNightBlend } from '../kit/useNightBlend';
 import {
   keepShadowsFresh, snapPose, spring, stepDelay, stepSpring, useAssemblyTime, useMotionFrame,
 } from '../motion/motion';
@@ -174,28 +176,29 @@ const SCAFFOLD_RETREAT = 0.2;
 
 const HELD = moc((m) => { m.box(-0.5, 0, -0.5, 1, 1, 1, C.yellow); });
 
+/** Share of its own colour that a theme-following floor emits at night. */
+const NIGHT_GLOW = 0.5;
+
 function LayerLabels({ layer }: { layer: StackLayer }) {
   const locale = usePortfolioStore((state) => state.locale);
-  const theme = usePortfolioStore((state) => state.theme);
   const localized = TRANSLATIONS[locale].step2.stackLayers[layer.id];
-  const isLightYellow = layer.id === 'languages' && theme === 'light';
-  const ink = isLightYellow ? '#1c1505' : '#ffffff';
-  const nightYellow = layer.id === 'languages' && theme === 'dark';
-  const technologies = localized.items.join(' · ');
+  // Yellow by day, orange by night: the accent floor takes dark ink in both, like `--on-accent` in the UI.
+  const onAccent = layer.nightHex !== undefined;
+  const ink = onAccent ? '#1c1505' : '#ffffff';
 
   return (
     <group position={[0, 0, FRONT + 0.012]}>
       <Text
-        position-y={0.77}
-        fontSize={0.29}
+        position-y={0.79}
+        fontSize={0.33}
         fontWeight={700}
-        outlineWidth={isLightYellow ? '1.5%' : nightYellow ? 0.018 : 0.012}
-        outlineColor={isLightYellow ? ink : '#0f172a'}
-        outlineOpacity={isLightYellow ? 1 : nightYellow ? 0.9 : 0.5}
+        outlineWidth={onAccent ? '1.5%' : 0.012}
+        outlineColor={onAccent ? ink : '#0f172a'}
+        outlineOpacity={onAccent ? 1 : 0.5}
         color={ink}
         anchorX="center"
         anchorY="middle"
-        maxWidth={4.5}
+        maxWidth={4.7}
         textAlign="center"
         sdfGlyphSize={128}
       >
@@ -203,22 +206,22 @@ function LayerLabels({ layer }: { layer: StackLayer }) {
         <meshBasicMaterial color={ink} toneMapped={false} />
       </Text>
       <Text
-        position-y={0.38}
-        fontSize={0.2}
+        position-y={0.37}
+        fontSize={0.235}
         fontWeight={600}
         lineHeight={1.15}
         letterSpacing={0.015}
-        outlineWidth={isLightYellow ? 0 : nightYellow ? 0.015 : 0.009}
+        outlineWidth={onAccent ? 0 : 0.009}
         outlineColor="#0f172a"
-        outlineOpacity={nightYellow ? 0.9 : 0.5}
+        outlineOpacity={0.5}
         color={ink}
         anchorX="center"
         anchorY="middle"
-        maxWidth={4.5}
+        maxWidth={4.7}
         textAlign="center"
         sdfGlyphSize={128}
       >
-        {technologies}
+        {localized.items.join(' · ')}
         <meshBasicMaterial color={ink} toneMapped={false} />
       </Text>
     </group>
@@ -230,7 +233,24 @@ function TowerLayer({ layer, index, clock }: { layer: StackLayer; index: number;
   const slide = useRef(spring()).current;
   const hovered = useRef(false);
   const pieces = useMemo(() => buildLayer(layer.hex), [layer.hex]);
+  const bricks = useRef<Group>(null);
+  const tones = useMemo(() => [new Color(layer.hex), new Color(layer.nightHex ?? layer.hex)], [layer]);
   const rest = BASE_PLATES * PLATE + index * LAYER_HEIGHT;
+
+  useNightBlend((night) => {
+    if (!layer.nightHex) return;
+    bricks.current?.traverse((node) => {
+      const material = (node as Mesh).material as MeshPhysicalMaterial | undefined;
+      if (!material) return;
+      // Marked on the first pass: only the bricks in the floor's own colour follow the theme.
+      material.userData.themed ??= material.color.equals(tones[0]);
+      if (!material.userData.themed) return;
+      material.color.lerpColors(tones[0], tones[1], night);
+      // The amber flood turns orange paint red; some of its own colour keeps the floor on the UI accent.
+      material.emissive.copy(tones[1]);
+      material.emissiveIntensity = NIGHT_GLOW * night;
+    });
+  });
 
   useMotionFrame((_, delta, reduced) => {
     const node = group.current;
@@ -251,7 +271,7 @@ function TowerLayer({ layer, index, clock }: { layer: StackLayer; index: number;
       onPointerOver={(event) => { event.stopPropagation(); hovered.current = true; }}
       onPointerOut={() => { hovered.current = false; }}
     >
-      <Build pieces={pieces} rigid />
+      <group ref={bricks}><Build pieces={pieces} rigid /></group>
       {index === LAYERS.length - 1 && <Build pieces={CROWN} rigid position-y={LAYER_HEIGHT} />}
       <Suspense fallback={null}>
         <LayerLabels layer={layer} />

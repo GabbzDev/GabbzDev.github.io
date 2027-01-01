@@ -150,7 +150,7 @@ const FLOATERS = [
   floater([0.15, 3.92, -2.45], '#d92b2b', 2, 1, false),
   floater([2.58, 3.43, -2.12], '#1f9d55', 2, 1, true),
   floater([4.2, 2.33, -0.78], '#f5c518', 1, 1, false),
-  floater([3.21, 0.62, 1.3], '#1e64c8', 2, 1, false),
+  floater([4.5, 0.66, 1.76], '#1e64c8', 2, 1, false),
   floater([2.03, 0.37, 2.24], '#d92b2b', 1, 1, false),
   floater([-3.28, 0.52, 2.04], '#1f9d55', 1, 2, false),
   floater([-3.9, 1.34, 0.88], '#d92b2b', 1, 1, false),

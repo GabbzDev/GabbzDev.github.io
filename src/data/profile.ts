@@ -1,3 +1,5 @@
+import type { Locale } from '../i18n/detectLocale';
+
 export interface LanguageSkill {
   name: string;
   level: string;
@@ -32,7 +34,8 @@ export interface ProfileData {
   shortName: string;
   role: string;
   siteUrl: string;
-  cvFileName: string;
+  /** One PDF per interface language, served from `public/`. */
+  cvFileNames: Record<Locale, string>;
   hero: {
     badge: string;
     title: string;
@@ -63,13 +66,13 @@ export const PROFILE: ProfileData = {
   shortName: 'Gabriel Castro',
   role: 'Desenvolvedor de Software',
   siteUrl: 'https://gabbzdev.github.io',
-  cvFileName: 'cv-gabriel-castro.pdf',
+  cvFileNames: { pt: 'cv-gabriel-castro.pdf', en: 'cv-gabriel-castro-en.pdf' },
   hero: {
     badge: 'PORTFÓLIO 3D INTERATIVO • ENGENHARIA DE SOFTWARE',
     title: 'CONSTRUINDO SOFTWARE, BLOCO POR BLOCO.',
     subtitle: 'Gabriel Castro de Sousa • Desenvolvedor de Software',
     description:
-      'Perfil generalista unindo desenvolvimento web, sistemas Linux, automação e mundos 3D — role a página para montar a estrutura em tempo real.',
+      'Desenvolvimento web, sistemas Linux, automação e ambientes 3D aplicados a projetos reais. Role a página para explorar minha stack e meus projetos.',
     primaryCta: 'Explorar Construção',
     secondaryCta: 'Ver Currículo',
     controls: {

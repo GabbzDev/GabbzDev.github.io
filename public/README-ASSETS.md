@@ -4,7 +4,8 @@ Todos os arquivos colocados nesta pasta são servidos diretamente na raiz do Git
 
 ## Estrutura Esperada
 
-- `public/cv-gabriel-castro.pdf` — Currículo final em PDF de Gabriel Castro de Sousa (linkado pelo botão "Ver Currículo").
+- `public/cv-gabriel-castro.pdf` — Currículo final em PDF de Gabriel Castro de Sousa (linkado pelos botões de CV no idioma PT).
+- `public/cv-gabriel-castro-en.pdf` — Versão em inglês do mesmo currículo (linkada no idioma EN).
 - `public/models/` — Modelos 3D opcionais em formato `.glb`, otimizados com Draco e WebP.
   Veja a [convenção de nomes e ativação](models/README.md).
 - `public/favicon.svg` — Ícone geométrico de bloco LEGO amarelo usado como favicon.

@@ -9,8 +9,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 export const NAVIGATION = [
   { id: 'inicio', label: 'Início' },
-  { id: 'sobre', label: 'Sobre' },
-  { id: 'stack', label: 'Stack' },
+  { id: 'sobre', label: 'Sobre & Stack' },
   { id: 'projetos', label: 'Projetos' },
   { id: 'experiencia', label: 'Experiência' },
   { id: 'contato', label: 'Contato' },
@@ -18,6 +17,9 @@ export const NAVIGATION = [
 
 export type SectionAnchor = (typeof NAVIGATION)[number]['id'];
 export type Navigate = (event: MouseEvent<HTMLAnchorElement>, id: SectionAnchor) => void;
+
+/** Fade-out of the current 3D scene before the canvas jumps to the next slot (ms). */
+const STAGE_EXIT_MS = 100;
 
 export function useScrollSync(
   mainRef: RefObject<HTMLElement>,
@@ -51,6 +53,14 @@ export function useScrollSync(
     let cuts: number[] = [];
     let anchorTops: number[] = [];
 
+    let exitTimer: number | undefined;
+
+    const endExit = () => {
+      window.clearTimeout(exitTimer);
+      exitTimer = undefined;
+      stage.style.transition = '';
+      stage.style.opacity = '';
+    };
     const tick = (seconds: number) => lenisRef.current?.raf(seconds * 1000);
     const syncMotion = () => {
       lenisRef.current?.destroy();
@@ -63,7 +73,7 @@ export function useScrollSync(
       lenisRef.current = lenis;
     };
 
-    const sync = () => {
+    const sync = (exited = false) => {
       if (!slots.length) return;
       const y = window.scrollY;
       const atEnd = maxScroll > 0 && y >= maxScroll - 1;
@@ -72,7 +82,20 @@ export function useScrollSync(
       const start = index === 0 ? 0 : cuts[index - 1];
       const end = cuts[index] ?? maxScroll;
       const progress = (index + (y - start) / Math.max(1, end - start)) / slots.length;
-      usePortfolioStore.getState().setScrollProgress(atEnd ? 1 : progress);
+      const store = usePortfolioStore.getState();
+      const leaving = (atEnd ? slots.length : index + 1) !== store.activeStep;
+      if (leaving && !exited && !store.isPreloaderVisible && !motionPreference.matches
+        && stage.style.visibility === 'visible') {
+        // Keep the old scene in its own slot until it has faded; then switch to wherever the scroll is.
+        if (exitTimer === undefined) {
+          stage.style.transition = `opacity ${STAGE_EXIT_MS}ms linear`;
+          stage.style.opacity = '0';
+          exitTimer = window.setTimeout(() => { endExit(); sync(true); }, STAGE_EXIT_MS);
+        }
+      } else {
+        if (exitTimer !== undefined) endExit();
+        store.setScrollProgress(atEnd ? 1 : progress);
+      }
 
       const { activeStep } = usePortfolioStore.getState();
       const slot = slots[activeStep - 1];
@@ -114,18 +137,27 @@ export function useScrollSync(
       sync();
     };
 
+    // '#stack' was its own menu item before merging into 'sobre'; keep old links working.
+    const hash = window.location.hash === '#stack' ? '#sobre' : window.location.hash;
+    const deepLink = window.scrollY === 0 ? anchors.find(({ id }) => hash === '#' + id) : undefined;
+    const alignDeepLink = () => deepLink?.element.scrollIntoView({ behavior: 'instant' });
+
     syncMotion();
     const unsubscribe = usePortfolioStore.subscribe((state, previous) => {
       if (state.isPreloaderVisible === previous.isPreloaderVisible) return;
       if (state.isPreloaderVisible) lenisRef.current?.stop();
-      else lenisRef.current?.start();
+      else {
+        // Late fonts shift the layout after the first jump; realign while the page is still locked.
+        alignDeepLink();
+        lenisRef.current?.start();
+      }
     });
     motionPreference.addEventListener('change', syncMotion);
     gsap.ticker.add(tick);
     const trigger = ScrollTrigger.create({
       start: 0,
       end: 'max',
-      onUpdate: sync,
+      onUpdate: () => sync(),
       onRefresh: refresh,
     });
     let lastViewportWidth = window.innerWidth;
@@ -154,12 +186,12 @@ export function useScrollSync(
     windows.forEach((element) => layoutObserver.observe(element));
     anchors.forEach(({ element }) => layoutObserver.observe(element));
     if (header) layoutObserver.observe(header);
-    const initialAnchor = anchors.find(({ id }) => window.location.hash === '#' + id);
-    if (window.scrollY === 0) initialAnchor?.element.scrollIntoView({ behavior: 'instant' });
+    alignDeepLink();
     refresh();
 
     return () => {
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      endExit();
       unsubscribe();
       layoutObserver.disconnect();
       trigger.kill();

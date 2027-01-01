@@ -3,15 +3,16 @@ import { usePortfolioStore } from '../store/usePortfolioStore';
 import { LegoBrickIcon } from './LegoBrickIcon';
 import './StudioPreloader.css';
 
-const MINIMUM_MS = 950;
+const MINIMUM_MS = 400;
 const TIMEOUT_MS = 5500;
-const FADE_MS = 350;
+const FADE_MS = 240;
 
 function LoadingOverlay() {
   const locale = usePortfolioStore((state) => state.locale);
   const isSceneReady = usePortfolioStore((state) => state.isSceneReady);
   const finishPreloader = usePortfolioStore((state) => state.finishPreloader);
-  const [minimumElapsed, setMinimumElapsed] = useState(false);
+  const [reducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [minimumElapsed, setMinimumElapsed] = useState(reducedMotion);
   const [timedOut, setTimedOut] = useState(false);
   const fading = timedOut || (minimumElapsed && isSceneReady);
 
@@ -26,9 +27,13 @@ function LoadingOverlay() {
 
   useEffect(() => {
     if (!fading) return;
+    if (reducedMotion) {
+      finishPreloader();
+      return;
+    }
     const fade = window.setTimeout(finishPreloader, FADE_MS);
     return () => window.clearTimeout(fade);
-  }, [fading, finishPreloader]);
+  }, [fading, finishPreloader, reducedMotion]);
 
   return (
     <div

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { useTranslations } from '../i18n/useTranslations';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import type { PortfolioStep } from '../store/usePortfolioStore';
-import { AnimationStepContext, shadowActivity } from './motion/motion';
+import { AnimationStepContext, keepShadowsFresh, prefersReducedMotion, shadowActivity } from './motion/motion';
 import { CameraRig, INITIAL_CAMERA_POSITION } from './CameraRig';
 import { getAbsImperfectionMaps } from './primitives/absImperfections';
 import { HeroScene } from './sections/HeroScene';
@@ -29,12 +29,32 @@ class StageBoundary extends Component<{ children: ReactNode; fallbackText: strin
   }
 }
 
+/** Seconds a scene takes to fade and grow in, right after `useScrollSync` fades the previous one out. */
+const ENTRY_TIME = 0.22;
+const ENTRY_SCALE = 0.93;
+
 function StageSection({ step, children }: { step: PortfolioStep; children: ReactNode }) {
   const group = useRef<THREE.Group>(null);
   const initiallyActive = useRef(usePortfolioStore.getState().activeStep === step).current;
+  const entry = useRef(initiallyActive ? ENTRY_TIME : 0);
 
-  useFrame(() => {
-    if (group.current) group.current.visible = usePortfolioStore.getState().activeStep === step;
+  useFrame(({ gl }, delta) => {
+    const node = group.current;
+    if (!node) return;
+    const active = usePortfolioStore.getState().activeStep === step;
+    const entering = active && !node.visible;
+    node.visible = active;
+    if (!active) return;
+    if (entering) entry.current = 0;
+    else if (entry.current >= ENTRY_TIME) return;
+    else entry.current = Math.min(ENTRY_TIME, entry.current + Math.min(delta, 0.05));
+    if (prefersReducedMotion()) entry.current = ENTRY_TIME;
+
+    const progress = 1 - (1 - entry.current / ENTRY_TIME) ** 3;
+    node.scale.setScalar(THREE.MathUtils.lerp(ENTRY_SCALE, 1, progress));
+    // The canvas is transparent, so fading the element costs nothing in the materials.
+    gl.domElement.style.opacity = String(progress);
+    keepShadowsFresh();
   }, -1.75);
 
   return (
@@ -225,8 +245,6 @@ function SceneReadiness() {
 }
 
 const white = new THREE.Color('#ffffff');
-const midnight = new THREE.Color('#06090F');
-const nightSrgb = midnight.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
 const sky = new THREE.Color('#111824');
 const dayGround = new THREE.Color('#dde3ee');
 const ground = new THREE.Color('#04060A');
@@ -262,7 +280,6 @@ function StudioLights() {
   const fill = useRef<THREE.DirectionalLight>(null!);
   const shadowPlane = useRef<THREE.Mesh>(null!);
   const shadowMaterial = useRef<THREE.MeshBasicMaterial>(null!);
-  const background = useRef<THREE.Color>(null!);
   const blend = useRef(usePortfolioStore.getState().theme === 'dark' ? 1 : 0);
   const lastShadow = useRef({ time: -1, step: 0 });
 
@@ -284,11 +301,6 @@ function StudioLights() {
     const t = THREE.MathUtils.damp(blend.current, target, 10, delta);
     blend.current = Math.abs(t - target) < 0.001 ? target : t;
     const mix = blend.current;
-    // Blend the backdrop in display space so the DOM and canvas fade together.
-    background.current.setRGB(
-      THREE.MathUtils.lerp(1, nightSrgb.r, mix),
-      THREE.MathUtils.lerp(1, nightSrgb.g, mix),
-      THREE.MathUtils.lerp(1, nightSrgb.b, mix), THREE.SRGBColorSpace);
     hemi.current.color.lerpColors(white, sky, mix);
     hemi.current.intensity = THREE.MathUtils.lerp(1.2, 1.05, mix);
     hemi.current.groundColor.lerpColors(dayGround, ground, mix);
@@ -304,7 +316,6 @@ function StudioLights() {
 
   return (
     <>
-      <color ref={background} attach="background" args={['#ffffff']} />
       <ambientLight ref={ambient} />
       <hemisphereLight ref={hemi} args={['#ffffff', '#dde3ee', 1.2]} />
       <directionalLight ref={key}
@@ -328,11 +339,17 @@ function StudioLights() {
   );
 }
 
+/** Close-ups run past the canvas: the edges dissolve into the page instead of ending in a straight cut. */
+const EDGE_FADE = {
+  maskImage: ['right', 'bottom'].map((side) => `linear-gradient(to ${side}, transparent, #000 6%, #000 94%, transparent)`).join(', '),
+  maskComposite: 'intersect',
+};
+
 function StageContent() {
   const orbit = usePortfolioStore((state) => state.isOrbitEnabled);
 
   return (
-    <div className="relative h-full w-full transition-none" data-orbit={orbit}>
+    <div className="relative h-full w-full transition-none" style={EDGE_FADE} data-orbit={orbit}>
       <Canvas
         shadows
         dpr={[1, 1.5]}
@@ -341,6 +358,7 @@ function StageContent() {
         gl={{
           powerPreference: 'high-performance',
           antialias: true,
+          // No scene background: the page backdrop (.studio-stage) shows through in both themes.
           alpha: true,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.05,
